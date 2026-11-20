@@ -20,7 +20,7 @@ ST=$RUN/update.state; AV=$RUN/update.avail; LOG=/opt/var/log/invnet-update.log
 mkdir -p "$RUN"
 A=$(printf '%s' "$QUERY_STRING" | tr '&' '\n' | sed -n 's/^a=//p' | head -1 | tr -cd 'a-z')
 
-OC=/opt/tmp/opkg-invnet-only.conf; LIMIT=120
+OC=/opt/tmp/opkg-invnet-only.conf; LIMIT=${INVNET_UPD_LIMIT:-120}   # переменная — только для проверки сторожа
 
 # конфиг opkg только с фидом invnet; нет описания фида — обычный конфиг
 mkconf() {
@@ -35,8 +35,10 @@ opkg_lim() {
   while kill -0 "$P" 2>/dev/null; do
     i=$((i + 2)); sleep 2
     if [ "$i" -ge "$LIMIT" ]; then
-      for w in $(ps | awk '/[w]get .*opkg-/{print $1}'); do kill "$w" 2>/dev/null; done
-      kill "$P" 2>/dev/null
+      # -9, а не TERM: фон запущен с trap '' TERM (переживает перезапуск lighttpd), и opkg с wget
+      # наследуют игнорирование — обычный kill их не снимает
+      for w in $(ps | awk '/[w]get .*opkg-/{print $1}'); do kill -9 "$w" 2>/dev/null; done
+      kill -9 "$P" 2>/dev/null
       echo "фид invnet не ответил за $LIMIT с — роутер не может скачать с GitHub; пакет можно поставить вручную"
       return 1
     fi
