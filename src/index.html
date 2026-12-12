@@ -257,7 +257,16 @@ main{min-width:0}
 .vhead .count{font:500 .875rem var(--f-text);color:var(--muted)}
 .vhead .grow{flex:1}
 .card{padding:var(--sp-5)}
-.card h3{font-size:.9375rem;font-weight:600;color:var(--ink);margin-bottom:var(--sp-4);display:flow-root}   /* flow-root: плавающий .qsub не вылезает и не сужает ряд под заголовком */
+.card h3{font-size:.9375rem;font-weight:600;color:var(--ink);margin-bottom:var(--sp-4);display:flow-root}
+/* сворачиваемые окна: заголовок — переключатель, состояние в localStorage (initFold) */
+.card.fold>h3{cursor:pointer;user-select:none;border-radius:6px}
+.card.fold>h3:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.card.fold>h3::before{content:'';display:inline-block;width:.42em;height:.42em;margin:0 .6em .12em .1em;
+  border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg);
+  transition:transform var(--dur-2) var(--ease)}
+.card.fold.folded>h3::before{transform:rotate(-45deg)}
+.card.fold.folded>h3{margin-bottom:0}
+.card.fold.folded>:not(h3){display:none!important}   /* flow-root: плавающий .qsub не вылезает и не сужает ряд под заголовком */
 
 /* кнопки */
 .btn{display:inline-flex;align-items:center;gap:8px;padding:10px 16px;border-radius:var(--r-sm);
@@ -1287,7 +1296,9 @@ function fmtRate(bps){ bps=+bps||0;
     {iface:'eth3',label:'Turkmentelecom',ndm:'ISP',        ip:'95.85.96.12', type:'ethernet',default:true, connected:true},
     {iface:'eth2',label:'KWRT',          ndm:'EthernetWan',ip:'192.168.1.2',type:'ethernet',default:false,connected:true},
     {iface:'ppp0',label:'V3',            ndm:'PPPoE0',     ip:'10.77.0.4',  type:'pppoe',   default:false,connected:true},
-    {iface:'usb0',label:'3dmax',         ndm:'UsbLte0',    ip:'',           type:'usb',     default:false,connected:false}
+    {iface:'usb0',label:'3dmax',         ndm:'UsbLte0',    ip:'',           type:'usb',     default:false,connected:false},
+    {iface:'nwg0',label:'WARP-1',        ndm:'Wireguard0', ip:'',           type:'Wireguard',default:false,connected:false},
+    {iface:'',    label:'UK',            ndm:'SSTP0',      ip:'',           type:'SSTP',    default:false,connected:false}
   ];
   const DEVICES=[
     {ip:'192.168.7.20',mac:'AA:BB:CC:11:22:33',name:'iPhone Андрея',iface:'Bridge0',selected:true },
@@ -1958,6 +1969,14 @@ function wanLabel(iface){ const w=STATE.wans.find(x=>x.iface===iface); return w?
 
 /* ════════════════════════════ WAN-СПИСОК ════════════════════════════ */
 async function loadWans(){ try{ STATE.wans=await API.json('wans'); }catch(e){} }
+// Пункт списка WAN. Выключенные подключения Keenetic тоже в списке: WireGuard (nwgN)
+// выбрать можно — устройство есть и после выключения; PPP/SSTP/OpenVPN без адреса — нет
+// (номер pppN выдаётся при подключении), пункт неактивен с подсказкой.
+function wanOpt(w,val,text,sel){
+  const off=!w.iface;
+  return '<option value="'+esc(off?'':val)+'"'+(sel&&!off?' selected':'')+(off?' disabled':'')+'>'+esc(text)+
+    (w.default?' · default':'')+(w.connected===false?(off?' · выключено, выбрать после подключения':' · не подключено'):'')+'</option>';
+}
 
 /* ════════════════════════════ XOR-ДЕТЕКТ (scramble в .ovpn) ════════════════════════════ */
 let XOR_CACHE={};
@@ -2587,8 +2606,7 @@ async function editProfile(name){
   MODAL_WAN_WAS=d.wan||'';
   let wopts='<option value="">авто (системный default)</option>';
   if(!MODAL_WAN_OK && d.wan) wopts+='<option value="'+esc(d.wan)+'" selected>'+esc(d.wan)+' (список каналов недоступен)</option>';
-  wopts+=STATE.wans.map(w=>'<option value="'+esc(w.iface)+'"'+(w.iface===d.wan?' selected':'')+'>'+
-      esc(w.label||w.iface)+(w.default?' · default':'')+(w.connected===false?' · нет линка':'')+'</option>').join('');
+  wopts+=STATE.wans.map(w=>wanOpt(w,w.iface,w.label||w.iface,w.iface===d.wan)).join('');
   $('#m-wan-select').innerHTML=wopts;
   enhanceSelect($('#m-wan-select'));
   $('#m-content').value=d.content||'';
@@ -2820,7 +2838,7 @@ function fillDevTargets(){
       STATE.profiles.map(p=>'<option value="'+esc(p.name)+'">'+esc(p.name)+'</option>').join('')+
     '</optgroup>'+
     '<optgroup label="Прямые WAN-каналы (мимо VPN)">'+
-      STATE.wans.map(w=>'<option value="wan:'+esc(w.iface)+'">↗ '+esc(w.label||w.iface)+'</option>').join('')+
+      STATE.wans.map(w=>wanOpt(w,'wan:'+w.iface,'↗ '+(w.label||w.iface),false)).join('')+
     '</optgroup>';
   if([...sel.options].some(o=>o.value===cur)) sel.value=cur;
   enhanceSelect(sel);
@@ -2965,7 +2983,7 @@ function updateRoutesBulk(){
   $('#routes-bulk-clear').disabled=!ROUTES_SEL.size;
   const sel=$('#routes-bulk-dir'), keep=sel.value;
   const opts='<option value="">Через VPN</option>'+STATE.wans.map(w=>
-    '<option value="'+esc(w.iface)+'">↗ напрямую '+esc(w.label||w.iface)+'</option>').join('');
+    wanOpt(w,w.iface,'↗ напрямую '+(w.label||w.iface),false)).join('');
   if(sel.dataset.sig!==opts){
     sel.innerHTML=opts; sel.dataset.sig=opts;
     if([...sel.options].some(o=>o.value===keep)) sel.value=keep;
@@ -2999,7 +3017,7 @@ function renderRoutes(){
     const on=ROUTES_SEL.has(r.cidr);
     const dir='<select data-dir="'+i+'" aria-label="Направление маршрута">'+
       '<option value=""'+(!r.direct?' selected':'')+'>Через VPN</option>'+
-      STATE.wans.map(w=>'<option value="'+esc(w.iface)+'"'+(r.direct&&r.wan===w.iface?' selected':'')+'>↗ напрямую '+esc(w.label||w.iface)+'</option>').join('')+
+      STATE.wans.map(w=>wanOpt(w,w.iface,'↗ напрямую '+(w.label||w.iface),r.direct&&r.wan===w.iface)).join('')+
       '</select>';
     return '<div class="rrow'+(r.enabled?'':' offr')+(on?' sel':'')+'" data-cidr="'+esc(r.cidr)+'">'+
       '<input type="checkbox" class="rsel"'+(on?' checked':'')+' aria-label="Выбрать '+esc(r.cidr)+'">'+
@@ -3595,12 +3613,38 @@ async function loadAll(){
 }
 $('#refresh-btn').addEventListener('click',loadAll);
 
+/* ════════════════════════════ СВОРАЧИВАНИЕ ОКОН ════════════════════════════ */
+// Каждое статичное окно (.card с заголовком h3 в разделе) сворачивается кликом или
+// Enter/пробелом по заголовку. Ключ — раздел + текст заголовка без счётчиков (.qsub),
+// чтобы «Соединения 12» и «Соединения 30» были одним окном. Опрос данных в свёрнутом
+// окне идёт как обычно: при разворачивании видно свежее, без ожидания.
+const FOLD_KEY='invnet-fold-v1';
+function initFold(){
+  let st={}; try{ st=JSON.parse(localStorage.getItem(FOLD_KEY)||'{}')||{}; }catch(e){}
+  const save=()=>{ try{ localStorage.setItem(FOLD_KEY,JSON.stringify(st)); }catch(e){} };
+  $$('.view .card').forEach(card=>{
+    const h=card.querySelector(':scope>h3'); if(!h) return;
+    const view=card.closest('.view').dataset.view;
+    const t=h.cloneNode(true); t.querySelectorAll('.qsub,span[id]').forEach(x=>x.remove());
+    const key=view+':'+t.textContent.trim();
+    card.classList.add('fold');
+    h.setAttribute('role','button'); h.tabIndex=0;
+    const set=f=>{ card.classList.toggle('folded',f); h.setAttribute('aria-expanded',String(!f)); };
+    set(!!st[key]);
+    const toggle=()=>{ const f=!card.classList.contains('folded'); set(f);
+      if(f) st[key]=1; else delete st[key]; save(); };
+    h.addEventListener('click',e=>{ if(e.target.closest('a,button,input,select,label')) return; toggle(); });
+    h.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); toggle(); } });
+  });
+}
+
 /* ════════════════════════════ СТАРТ ════════════════════════════ */
 // связываем табы с панелями для скринридера (role=tabpanel + aria)
 $$('.tab').forEach(t=>{ const n=t.dataset.tab; t.id='tab-'+n; t.setAttribute('aria-controls','view-'+n); });
 $$('.view').forEach(v=>{ const n=v.dataset.view; v.id='view-'+n;
   v.setAttribute('role','tabpanel'); v.setAttribute('aria-labelledby','tab-'+n); v.setAttribute('tabindex','0'); });
 initTheme();
+initFold();
 switchTab((location.hash.match(/^#\/(\w+)/)||[])[1]||'overview');
 renderChart();          // буфер из sessionStorage виден ещё до первого полла
 loadAll();

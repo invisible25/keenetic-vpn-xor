@@ -11,29 +11,42 @@ LMAP=$(ip -o -4 addr show 2>/dev/null \
   | grep -vE '^(127\.|172\.2[0-9]\.|172\.3[01]\.)' \
   | jq -R -s 'split("\n")|map(select(length>0)|split(" "))|map({(.[0]):.[1]})|add // {}')
 
+# Имена Linux-устройств: у выключенного подключения адреса нет, но nwgN у WireGuard есть всегда
+LINKS=$(ip -o link 2>/dev/null | awk -F': ' '{sub(/@.*/,"",$2); print $2}' \
+  | jq -R -s 'split("\n")|map(select(length>0))')
+
 IFS_JSON=$(curl -s --max-time 3 http://127.0.0.1:79/rci/show/interface 2>/dev/null)
 
 if echo "$IFS_JSON" | jq -e 'type=="object"' >/dev/null 2>&1; then
-  echo "$IFS_JSON" | jq --argjson lmap "$LMAP" '
+  echo "$IFS_JSON" | jq --argjson lmap "$LMAP" --argjson links "${LINKS:-[]}" '
     [ to_entries[]
       | .key as $k | .value as $v
-      | select($v.address != null and $v.address != "" and $v.address != "0.0.0.0")
+      | ($v.id // $k) as $id
       | ($v.type // "") as $t
-      # исключаем LAN-мосты/wifi/порты; всё остальное с адресом — аплинк
+      # исключаем LAN-мосты/wifi/порты
       | select(["Bridge","AccessPoint","Wireless","WifiMaster","WifiStation","Switch","Port","Loopback"] | index($t) == null)
-      | ($lmap[$v.address] // "") as $dev
-      | select($dev != "")              # без Linux-устройства маршрутизировать нельзя
+      | (($v.address // "") | select(. != "0.0.0.0") // "") as $a
+      # аплинк — всё с адресом и все внешние подключения Keenetic (global), даже выключенные:
+      # раньше выключенные SSTP/OpenVPN/WireGuard/модем в списке не появлялись вовсе
+      | select($a != "" or $v.global == true)
+      | (if $a != "" then ($lmap[$a] // "") else "" end) as $byaddr
+      | (if $byaddr != "" then $byaddr
+         elif ($id | startswith("Wireguard")) and ($links | index("nwg" + ($id | ltrimstr("Wireguard"))) != null)
+           then "nwg" + ($id | ltrimstr("Wireguard"))
+         else "" end) as $dev
+      # без Linux-устройства (выключенный PPP: ppp-номер выдаётся при подключении) — показываем,
+      # но выбрать нельзя: iface пустой, UI рисует пункт неактивным
       | {
           iface: $dev,
           label: ($v.description // $v.id // $dev),
-          ndm: ($v.id // $k),
-          ip: $v.address,
+          ndm: $id,
+          ip: $a,
           type: $t,
           default: ($v.defaultgw // false),
           connected: (($v.connected // "no") == "yes")
         }
     ]
-    | unique_by(.iface)
+    | group_by(.iface) | map(if .[0].iface == "" then .[] else .[0] end)
     | sort_by([(.default | not), (.connected | not), .label])
   '
 else
