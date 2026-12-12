@@ -708,7 +708,16 @@ textarea.input{font-family:var(--f-mono);font-size:.8125rem;min-height:150px;res
 .q-good{color:var(--ok)!important} .q-warn{color:var(--warn)!important} .q-bad{color:var(--bad)!important}
 /* подключения Keenetic в «Обзоре» */
 .knvpn{margin-top:14px;padding-top:12px;border-top:1px solid var(--hairline)}
-.knvpn .kh{font-size:var(--t-xs);color:var(--muted);margin-bottom:4px}
+.knvpn .kh{font-size:var(--t-xs);color:var(--muted);margin-bottom:4px;display:block;width:100%;text-align:left;
+  background:none;border:0;padding:2px 0;font-family:inherit;cursor:pointer;border-radius:6px}
+.knvpn .kh:hover{color:var(--ink2)}
+.knvpn .kh:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.knvpn .kh::before{content:'';display:inline-block;width:.45em;height:.45em;margin:0 .6em .15em .1em;
+  border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg);
+  transition:transform var(--dur-2) var(--ease)}
+.knvpn.folded .kh::before{transform:rotate(-45deg)}
+.knvpn.folded .kh{margin-bottom:0}
+.knvpn.folded .knl{display:none}
 .knr{display:flex;align-items:center;gap:12px;padding:7px 0;font-size:var(--t-sm)}
 .knr .kn{font-weight:600;flex:none}
 .knr .kt{color:var(--muted)}
@@ -3596,11 +3605,24 @@ async function loadKnVpn(){
   const sig=JSON.stringify(a.map(x=>[x.id,x.label,x.up,x.connected,Math.floor((x.uptime||0)/60),x.address]));
   if(sig===KN_SIG) return; KN_SIG=sig;
   const box=$('#knvpn'); box.hidden=!a.length;
-  box.innerHTML=a.length?'<div class="kh">Подключения Keenetic · управляются в веб-интерфейсе роутера</div>'+a.map(x=>
+  const on=a.filter(x=>x.connected).length, f=knFolded();
+  box.classList.toggle('folded',f);
+  box.innerHTML=a.length?'<button type="button" class="kh" aria-expanded="'+!f+'" aria-controls="knvpn-list">Подключения Keenetic · '+
+    a.length+(on?', подключено '+on:'')+' · управляются в веб-интерфейсе роутера</button><div class="knl" id="knvpn-list">'+a.map(x=>
     '<div class="knr"><span class="dot '+(x.connected?'live':x.up?'pending':'')+'"></span><span class="kn">'+esc(x.label)+'</span>'+
     '<span class="kt">'+esc(x.type)+'</span>'+(x.address?'<span class="ka">'+esc(x.address)+'</span>':'')+
-    '<span class="ks">'+(x.connected?'подключено · '+fmtUp(x.uptime):x.up?'подключается…':'выключено')+'</span></div>').join(''):'';
+    '<span class="ks">'+(x.connected?'подключено · '+fmtUp(x.uptime):x.up?'подключается…':'выключено')+'</span></div>').join('')+'</div>':'';
 }
+// свёрнутость — в том же хранилище, что и у окон (initFold)
+function knFolded(){ try{ return !!(JSON.parse(localStorage.getItem(FOLD_KEY)||'{}')||{})['overview:knvpn']; }catch(e){ return false; } }
+$('#knvpn').addEventListener('click',e=>{
+  const h=e.target.closest('.kh'); if(!h) return;
+  const box=$('#knvpn'), f=!box.classList.contains('folded');
+  box.classList.toggle('folded',f); h.setAttribute('aria-expanded',String(!f));
+  let st={}; try{ st=JSON.parse(localStorage.getItem(FOLD_KEY)||'{}')||{}; }catch(_){}
+  if(f) st['overview:knvpn']=1; else delete st['overview:knvpn'];
+  try{ localStorage.setItem(FOLD_KEY,JSON.stringify(st)); }catch(_){}
+});
 
 /* регистрация в главном цикле 5с */
 LOADERS.push(loadProfiles, loadStats, loadKnVpn);
