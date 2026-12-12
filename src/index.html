@@ -257,7 +257,7 @@ main{min-width:0}
 .vhead{display:flex;align-items:center;gap:10px;margin:4px 2px 14px}
 .vhead h2{display:none}                        /* название раздела — в шапке (h1), второй раз не пишем */
 .vhead:has(> h2:only-child){display:none}
-.vhead .count{font:500 .875rem var(--f-text);color:var(--muted)}
+.vhead .count{font:500 .875rem var(--f-text);color:var(--muted);white-space:nowrap}
 .vhead .grow{flex:1}
 
 /* ════════ подвкладки раздела (строит initSubtabs по data-sub у карточек) ════════ */
@@ -278,7 +278,6 @@ main{min-width:0}
   .subtabs.atend{mask-image:none}
   .subtab{min-height:44px}
   .foldall{display:none}
-  .dconn{padding:10px 8px}
 }
 .card.subhide{display:none!important}
 .view[data-subs] .card[data-sub]:not(.subhide)+.card[data-sub]:not(.subhide){margin-top:14px}
@@ -337,6 +336,7 @@ a.nitem:hover{background:var(--glass-strong);color:var(--ink)}
 .ptest a{color:var(--ink2);margin-left:6px}
 .dconn{flex:none;font-size:var(--t-xs);color:var(--muted);padding:4px 8px;border-radius:var(--r-sm);text-decoration:none}
 .dconn:hover{color:var(--ink);background:var(--glass-strong)}
+@media(max-width:600px){.dconn{display:inline-flex;align-items:center;min-height:44px;padding:0 8px}}
 .xlink{color:inherit;text-decoration:underline;text-decoration-color:color-mix(in srgb,currentColor 45%,transparent);text-underline-offset:3px}
 .xlink:hover{text-decoration-color:currentColor}
 .rep .rgo{margin-left:8px;font-size:var(--t-xs);color:var(--ink2)}
@@ -634,13 +634,14 @@ body.stale .tw-lane::before{animation-play-state:paused!important;opacity:.35}
 @media(max-width:600px){   /* имя и значки — первой строкой во всю ширину, состояние и кнопки — второй */
   .prow{flex-wrap:wrap;gap:10px 6px}
   .pinfo{flex-basis:100%}
-  .pstate{min-width:auto;font-size:.75rem;text-align:left;margin-right:auto}
+  .pstate{min-width:auto;font-size:.75rem;text-align:left}
   .prow>.icobtn:first-of-type{margin-left:auto}
 }
 .hint{font-size:var(--t-sm);color:var(--muted);margin-bottom:12px}
 /* форма добавления и поля */
 .addgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 #profile-modal{width:min(1080px,96vw)}
+@media(max-width:600px){#profile-modal{width:100vw}}
 #profile-modal .addgrid{grid-template-columns:minmax(220px,1fr) 2.4fr}
 #m-content{min-height:min(460px,52dvh)!important;font:.8125rem/1.5 var(--f-mono);white-space:pre;tab-size:4}
 @media(max-width:700px){.addgrid,#profile-modal .addgrid{grid-template-columns:1fr}}
@@ -662,7 +663,7 @@ textarea.input{font-family:var(--f-mono);font-size:.8125rem;min-height:150px;res
 .mmeta{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:16px}
 .mmeta .mi{padding:10px 12px;border-radius:var(--r-sm);background:var(--glass-soft);border:1px solid var(--hairline)}
 .mmeta .mi small{display:block;font:500 .75rem var(--f-text);color:var(--muted);margin-bottom:4px}
-.mmeta .mi b{font:500 .8125rem var(--f-text);color:var(--ink);word-break:break-all}
+.mmeta .mi b{font:500 .8125rem var(--f-text);color:var(--ink);overflow-wrap:anywhere}   /* длинный адрес сервера рвётся, слова — нет */
 .mfoot{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap;align-items:center}
 .mfoot .grow{flex:1}
 /* расписание (недельная сетка) */
@@ -1474,7 +1475,7 @@ function fmtRate(bps){ bps=+bps||0;
           devices_count:(PROFILES.find(p=>p.name===q.name)||{}).devices_count||0});
       case 'profile-wan': return T('ok');
       case 'upload-profile': return T('Сохранён профиль');
-      case 'delete-profile': return T('удалён');
+      case 'delete-profile':{ const i=PROFILES.findIndex(x=>x.name===q.name); if(i>=0) PROFILES.splice(i,1); return T('удалён'); }
       case 'connect':{ const p=PROFILES.find(x=>x.name===q.name);
         if(p){ p.enabled=q.on==='1';
           setTimeout(()=>{ p.running=p.enabled; p.slot=p.enabled?(p.slot===''?3:p.slot):''; },2500); }
@@ -2028,6 +2029,7 @@ function switchTab(name,opts){
   $('.side').classList.remove('more'); $('#tab-more').setAttribute('aria-expanded','false');
   $('#tab-more').classList.toggle('active',['diag','log','settings'].includes(name));
   history.replaceState(null,'','#/'+name+(SUBS[name]?'/'+SUB_CUR[name]:''));
+  if(SUBS[name]) showSub(name,SUB_CUR[name],false);   // раздел только что стал видимым: прокрутка полосы и затухание края
   (ON_ENTER[name]||(()=>{}))();
 }
 function goBack(){
@@ -2090,7 +2092,7 @@ function plural(n,f){ n=Math.abs(n)%100; const n1=n%10;
   if(n>10&&n<20) return f[2]; if(n1>1&&n1<5) return f[1]; if(n1===1) return f[0]; return f[2]; }
 function fmtUp(s){ s=+s||0; const d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);
   return (d?d+'д ':'')+h+'ч '+m+'м'; }
-function wanLabel(iface){ const w=STATE.wans.find(x=>x.iface===iface); return w?w.label:(iface||'авто'); }
+function wanLabel(iface){ if(!iface) return 'авто'; const w=STATE.wans.find(x=>x.iface===iface); return w?w.label:(iface||'авто'); }
 
 /* ════════════════════════════ WAN-СПИСОК ════════════════════════════ */
 async function loadWans(){ try{ STATE.wans=await API.json('wans'); }catch(e){} }
@@ -2649,7 +2651,7 @@ function renderProfilesView(){
         '<button class="icobtn" data-act="test"'+(p.running?' title="Проверить туннель"':' disabled title="Сначала включите туннель"')+' aria-label="Проверить туннель '+esc(p.name)+'"><svg><use href="#ic-test"/></svg></button>'+
         '<button class="icobtn" data-act="sched" title="Расписание" aria-label="Расписание '+esc(p.name)+'"><svg><use href="#ic-sched"/></svg></button>'+
         '<button class="icobtn" data-act="edit" title="Редактировать" aria-label="Редактировать '+esc(p.name)+'"><svg><use href="#ic-edit"/></svg></button>'+
-        '<button class="icobtn del" data-act="del"'+(p.running?' disabled title="Сначала выключите туннель"':' title="Удалить профиль"')+' aria-label="Удалить профиль '+esc(p.name)+'"><svg><use href="#ic-trash"/></svg></button>'+
+        '<button class="icobtn del" data-act="del"'+(p.running||p.enabled?' disabled title="Сначала выключите туннель"':' title="Удалить профиль"')+' aria-label="Удалить профиль '+esc(p.name)+'"><svg><use href="#ic-trash"/></svg></button>'+
         '<button class="tgl'+(p.enabled?' on':'')+(TOGGLE_BUSY[p.name]?' busy':'')+'" data-act="tgl" '+
           'aria-label="'+(p.enabled?'Выключить':'Включить')+' '+esc(p.name)+'"></button>'+
       '</div>'+
@@ -2813,7 +2815,7 @@ $('#m-save').addEventListener('click',async()=>{
 // удаление — из редактора и кнопкой на карточке; работающий туннель сначала выключить
 async function deleteProfile(name,fromModal){
   const p=STATE.profiles.find(x=>x.name===name);
-  if(p&&p.running) return toast('Сначала выключите туннель','error');
+  if(p&&(p.running||p.enabled)) return toast('Сначала выключите туннель','error');
   if(!await confirmModal('Удалить профиль «'+name+'»? Файл .ovpn будет стёрт.')) return;
   try{
     const r=await API.text('delete-profile',{name});
