@@ -246,6 +246,7 @@ main{min-width:0}
 .icobtn:hover{color:var(--ink);border-color:var(--hairline-hi);transform:translateY(-1px)}
 .icobtn svg{width:17px;height:17px}
 .icobtn:disabled{opacity:.4;cursor:not-allowed;transform:none}
+.icobtn.del:not(:disabled):hover{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 45%,transparent)}
 .icobtn.spin svg{animation:rot 1s linear infinite}
 @keyframes rot{to{transform:rotate(360deg)}}
 
@@ -630,11 +631,19 @@ body.stale .tw-lane::before{animation-play-state:paused!important;opacity:.35}
 .pb.wan{color:color-mix(in srgb,var(--accent) 54%,var(--ink));border-color:color-mix(in srgb,var(--accent) 40%,transparent)}
 .pb.schedb{color:color-mix(in srgb,var(--accent-2) 54%,var(--ink));border-color:color-mix(in srgb,var(--accent-2) 40%,transparent)}
 .pstate{font-size:var(--t-sm);color:var(--muted);flex:none;min-width:74px;text-align:right}
-@media(max-width:600px){.pstate{min-width:auto;font-size:.75rem}}
+@media(max-width:600px){   /* имя и значки — первой строкой во всю ширину, состояние и кнопки — второй */
+  .prow{flex-wrap:wrap;gap:10px 6px}
+  .pinfo{flex-basis:100%}
+  .pstate{min-width:auto;font-size:.75rem;text-align:left;margin-right:auto}
+  .prow>.icobtn:first-of-type{margin-left:auto}
+}
 .hint{font-size:var(--t-sm);color:var(--muted);margin-bottom:12px}
 /* форма добавления и поля */
 .addgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-@media(max-width:700px){.addgrid{grid-template-columns:1fr}}
+#profile-modal{width:min(1080px,96vw)}
+#profile-modal .addgrid{grid-template-columns:minmax(220px,1fr) 2.4fr}
+#m-content{min-height:min(460px,52dvh)!important;font:.8125rem/1.5 var(--f-mono);white-space:pre;tab-size:4}
+@media(max-width:700px){.addgrid,#profile-modal .addgrid{grid-template-columns:1fr}}
 .field label{display:block;font:600 .8125rem var(--f-text);color:var(--ink2);margin-bottom:6px}
 .input{width:100%;min-height:var(--control-h);padding:10px 12px;border-radius:var(--r-sm);background:var(--glass-soft);
   border:1px solid var(--hairline-hi);color:var(--ink)}
@@ -982,7 +991,7 @@ textarea.input{font-family:var(--f-mono);font-size:.8125rem;min-height:150px;res
   <symbol id="ic-upload" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></g></symbol>
   <symbol id="ic-import" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12M7 11l5 5 5-5M4 20h16"/></g></symbol>
   <symbol id="ic-bell" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></g></symbol>
-  <symbol id="ic-test" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4"/><circle cx="12" cy="12" r="3"/></g></symbol>
+  <symbol id="ic-test" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></g></symbol>
   <symbol id="ic-list" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></g></symbol>
   <symbol id="ic-search" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></g></symbol>
   <symbol id="ic-check" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></g></symbol>
@@ -1107,7 +1116,7 @@ textarea.input{font-family:var(--f-mono);font-size:.8125rem;min-height:150px;res
       <div class="vhead"><h2>Профили</h2><span class="count" id="profiles-count"></span><span class="grow"></span>
         <div class="search vsearch" id="prof-search-wrap" hidden><svg><use href="#ic-search"/></svg>
           <input class="input" id="prof-search" type="search" placeholder="имя, сервер, канал…" autocomplete="off" aria-label="Поиск профилей"></div></div>
-      <div class="hint" id="profiles-hint">Клик по карточке открывает устройства профиля. Кнопки справа: проверка выхода, расписание, редактор, тумблер включения.</div>
+      <div class="hint" id="profiles-hint">Клик по карточке открывает устройства профиля. Кнопки справа: проверка выхода, расписание, редактор, удаление, тумблер включения.</div>
       <div class="plist" id="profile-list"><div class="skel"></div><div class="skel"></div></div>
       <div class="card glass">
         <h3>Новый профиль</h3>
@@ -2640,6 +2649,7 @@ function renderProfilesView(){
         '<button class="icobtn" data-act="test"'+(p.running?' title="Проверить туннель"':' disabled title="Сначала включите туннель"')+' aria-label="Проверить туннель '+esc(p.name)+'"><svg><use href="#ic-test"/></svg></button>'+
         '<button class="icobtn" data-act="sched" title="Расписание" aria-label="Расписание '+esc(p.name)+'"><svg><use href="#ic-sched"/></svg></button>'+
         '<button class="icobtn" data-act="edit" title="Редактировать" aria-label="Редактировать '+esc(p.name)+'"><svg><use href="#ic-edit"/></svg></button>'+
+        '<button class="icobtn del" data-act="del"'+(p.running?' disabled title="Сначала выключите туннель"':' title="Удалить профиль"')+' aria-label="Удалить профиль '+esc(p.name)+'"><svg><use href="#ic-trash"/></svg></button>'+
         '<button class="tgl'+(p.enabled?' on':'')+(TOGGLE_BUSY[p.name]?' busy':'')+'" data-act="tgl" '+
           'aria-label="'+(p.enabled?'Выключить':'Включить')+' '+esc(p.name)+'"></button>'+
       '</div>'+
@@ -2658,6 +2668,7 @@ $('#profile-list').addEventListener('click',e=>{
   if(act==='edit'){ editProfile(name); return; }
   if(act==='sched'){ toggleSchedule(name,card); return; }
   if(act==='test'){ testProfile(name,card); return; }
+  if(act==='del'){ deleteProfile(name); return; }
   if(act==='info'){ window.DEV_TARGET=name; switchTab('devices'); }
 });
 $('#profile-list').addEventListener('keydown',e=>{
@@ -2799,16 +2810,19 @@ $('#m-save').addEventListener('click',async()=>{
   }catch(e){ toast('Ошибка сохранения: '+(e.message||''),'error'); }
   finally{ btn.disabled=false; }
 });
-$('#m-delete').addEventListener('click',async()=>{
-  const p=STATE.profiles.find(x=>x.name===MODAL_NAME);
-  if(p&&p.running) return toast('Сначала остановите туннель','error');
-  if(!await confirmModal('Удалить профиль «'+MODAL_NAME+'»? Файл .ovpn будет стёрт.')) return;
+// удаление — из редактора и кнопкой на карточке; работающий туннель сначала выключить
+async function deleteProfile(name,fromModal){
+  const p=STATE.profiles.find(x=>x.name===name);
+  if(p&&p.running) return toast('Сначала выключите туннель','error');
+  if(!await confirmModal('Удалить профиль «'+name+'»? Файл .ovpn будет стёрт.')) return;
   try{
-    const r=await API.text('delete-profile',{name:MODAL_NAME});
+    const r=await API.text('delete-profile',{name});
     toast(r.trim()||'Профиль удалён','ok');
-    closeModal(); PROFILES_SIG=''; loadProfiles();
+    if(fromModal) closeModal();
+    delete PTEST[name]; PROFILES_SIG=''; loadProfiles();
   }catch(e){ toast('Ошибка удаления','error'); }
-});
+}
+$('#m-delete').addEventListener('click',()=>deleteProfile(MODAL_NAME,true));
 
 /* ════════════════════════════ РАСПИСАНИЕ (сетка 7×24, dow 1..7 = Пн..Вс) ════════════════════════════ */
 const DOWS=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
