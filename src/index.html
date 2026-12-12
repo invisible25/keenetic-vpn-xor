@@ -256,6 +256,78 @@ main{min-width:0}
 .vhead:has(> h2:only-child){display:none}
 .vhead .count{font:500 .875rem var(--f-text);color:var(--muted)}
 .vhead .grow{flex:1}
+
+/* ════════ подвкладки раздела (строит initSubtabs по data-sub у карточек) ════════ */
+.subtabs{display:flex;align-items:center;gap:4px;margin:0 0 14px;padding:4px;border-radius:var(--r-md);
+  border:1px solid var(--hairline);background:var(--glass-soft);overflow-x:auto;scrollbar-width:none}
+.subtabs::-webkit-scrollbar{display:none}
+.subtab{flex:none;padding:7px 13px;border-radius:var(--r-sm);font-weight:600;font-size:var(--t-sm);color:var(--ink2);
+  white-space:nowrap;transition:background var(--dur-1),color var(--dur-1)}
+.subtab:hover{color:var(--ink);background:var(--glass-strong)}
+.subtab[aria-selected=true]{background:var(--glass-strong);color:var(--ink);box-shadow:inset 0 0 0 1px var(--hairline-hi)}
+.subtab:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.subtabs .grow{flex:1;min-width:8px}
+.foldall{flex:none;padding:7px 10px;border-radius:var(--r-sm);font-size:var(--t-xs);color:var(--muted);white-space:nowrap}
+.foldall:hover{color:var(--ink)}
+.card.subhide{display:none!important}
+.view[data-subs] .card[data-sub]:not(.subhide)+.card[data-sub]:not(.subhide){margin-top:14px}
+
+/* ════════ счётчики в меню ════════ */
+.tab .ncount{margin-left:auto;font:500 .75rem var(--f-text);color:var(--muted);font-variant-numeric:tabular-nums}
+.tab.active .ncount{color:var(--ink2)}
+.tab .ndot{margin-left:auto;width:8px;height:8px;border-radius:50%;background:var(--bad);display:none;flex:none}
+.tab .ndot.show{display:block}
+
+/* ════════ уведомления ════════ */
+#notif-btn{position:relative}
+.nbell{position:absolute;top:-5px;right:-5px;min-width:17px;height:17px;padding:0 4px;border-radius:999px;
+  background:var(--bad);color:var(--bg);font:700 .6875rem/17px var(--f-text);text-align:center;display:none}
+.nbell.show{display:block}
+.npop{position:absolute;right:0;top:calc(100% + 8px);z-index:95;display:none;flex-direction:column;
+  width:min(360px,calc(100vw - 24px));max-height:70vh;border:1px solid var(--hairline-hi);border-radius:var(--r-md);
+  background:var(--float);box-shadow:var(--elev-2)}
+.npop.open{display:flex}
+.npop-hd{display:flex;align-items:center;gap:8px;padding:12px 14px 8px;font-size:var(--t-sm)}
+.npop-hd .grow{flex:1}
+.npop-list{overflow:auto;padding:0 6px 6px;flex:1}
+.npop-ft{padding:9px 14px;border-top:1px solid var(--hairline);font-size:var(--t-xs);color:var(--muted)}
+.npop-ft a{color:var(--ink2)}
+.nitem{display:grid;grid-template-columns:8px 1fr auto;gap:4px 10px;align-items:baseline;width:100%;text-align:left;
+  padding:9px 8px;border-radius:var(--r-sm);color:var(--ink2);font-size:var(--t-sm)}
+a.nitem{text-decoration:none}
+a.nitem:hover{background:var(--glass-strong);color:var(--ink)}
+.nitem .nk{width:8px;height:8px;border-radius:50%;background:var(--muted);align-self:center}
+.nitem.bad .nk{background:var(--bad)} .nitem.warn .nk{background:var(--warn)} .nitem.ok .nk{background:var(--ok)}
+.nitem .nt{font:500 .6875rem var(--f-mono);color:var(--muted);white-space:nowrap}
+.nitem.unread .nx{color:var(--ink);font-weight:600}
+.npop .empty{padding:22px 10px}
+
+/* ════════ итоги под героем ════════ */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:14px 0}
+.kpi{display:flex;flex-direction:column;gap:3px;padding:12px 14px;border-radius:var(--r-md);text-align:left;
+  border:1px solid var(--hairline);background:var(--glass);min-width:0;transition:border-color var(--dur-1)}
+.kpi:hover{border-color:var(--hairline-hi)}
+.kpi:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.kpi small{font:500 .75rem var(--f-text);color:var(--muted)}
+.kpi b{font:700 1.0625rem var(--f-disp);color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  font-variant-numeric:tabular-nums}
+.kpi b.k-bad{color:var(--bad)} .kpi b.k-ok{color:var(--ok)}
+.kpi span{font-size:var(--t-xs);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* ════════ поиск в шапке раздела, тест профиля ════════ */
+.vsearch{position:relative;width:min(260px,100%)}
+.vsearch svg{position:absolute;left:11px;top:50%;transform:translateY(-50%);width:15px;height:15px;color:var(--muted);pointer-events:none}
+.vsearch input{padding-left:34px}
+.ptest{display:none;padding:2px 14px 12px 34px;font-size:var(--t-sm);color:var(--ink2)}
+.ptest.show{display:block}
+.ptest .pt-bad{color:var(--bad)}
+.ptest .pt-ip{font-family:var(--f-mono);font-size:var(--t-xs);color:var(--muted)}
+.ptest a{color:var(--ink2);margin-left:6px}
+.dconn{flex:none;font-size:var(--t-xs);color:var(--muted);padding:4px 8px;border-radius:var(--r-sm);text-decoration:none}
+.dconn:hover{color:var(--ink);background:var(--glass-strong)}
+.xlink{color:inherit;text-decoration:underline;text-decoration-color:var(--hairline-hi);text-underline-offset:3px}
+.xlink:hover{text-decoration-color:currentColor}
+.rep .rgo{margin-left:8px;font-size:var(--t-xs);color:var(--ink2)}
 .card{padding:var(--sp-5)}
 .card h3{font-size:.9375rem;font-weight:600;color:var(--ink);margin-bottom:var(--sp-4);display:flow-root}
 /* сворачиваемые окна: заголовок — переключатель, состояние в localStorage (initFold) */
@@ -842,6 +914,11 @@ textarea.input{font-family:var(--f-mono);font-size:.8125rem;min-height:150px;res
   .tab.active{background:none;color:var(--ink)}
   .tab .ico{width:20px;height:20px}
   .tab .nbadge,.tabmore .nbadge{position:absolute;top:2px;right:calc(50% - 20px);margin:0}
+  .tab .ncount{display:none}       /* в нижнем баре нет места под число — оно в шапке раздела */
+  .tab .ndot{position:absolute;top:5px;right:calc(50% - 16px);margin:0}
+  .tabmore.alert::after{content:'';position:absolute;top:5px;right:calc(50% - 16px);width:8px;height:8px;
+    border-radius:50%;background:var(--bad)}
+  .side.more .tabmore.alert::after{display:none}
   /* 5 пунктов в ряд; три редких раздела — вторым рядом над баром по «Ещё» */
   .nav{display:grid;grid-template-columns:repeat(5,1fr)}
   .tab,.tabmore{grid-row:2}
@@ -891,6 +968,9 @@ textarea.input{font-family:var(--f-mono);font-size:.8125rem;min-height:150px;res
   <symbol id="ic-sched" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5"/><path d="M16 2v4M8 2v4M3 10h5"/><path d="M17.5 17.5 16 16.3V14"/><circle cx="16" cy="16" r="6"/></g></symbol>
   <symbol id="ic-upload" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></g></symbol>
   <symbol id="ic-import" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12M7 11l5 5 5-5M4 20h16"/></g></symbol>
+  <symbol id="ic-bell" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></g></symbol>
+  <symbol id="ic-test" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4"/><circle cx="12" cy="12" r="3"/></g></symbol>
+  <symbol id="ic-list" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></g></symbol>
   <symbol id="ic-search" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></g></symbol>
   <symbol id="ic-check" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></g></symbol>
   <symbol id="ic-chevron" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></g></symbol>
@@ -908,10 +988,10 @@ textarea.input{font-family:var(--f-mono);font-size:.8125rem;min-height:150px;res
     </div>
     <nav class="nav" role="tablist" aria-label="Разделы панели">
       <button class="tab active" data-tab="overview" role="tab" aria-selected="true"><svg class="ico"><use href="#ic-dash"/></svg>Обзор</button>
-      <button class="tab" data-tab="profiles" role="tab" aria-selected="false"><svg class="ico"><use href="#ic-shield"/></svg>Профили</button>
+      <button class="tab" data-tab="profiles" role="tab" aria-selected="false"><svg class="ico"><use href="#ic-shield"/></svg>Профили<span class="ncount" id="nc-profiles"></span></button>
       <button class="tab" data-tab="devices" role="tab" aria-selected="false"><svg class="ico"><use href="#ic-device"/></svg>Устройства</button>
-      <button class="tab" data-tab="routes" role="tab" aria-selected="false"><svg class="ico"><use href="#ic-via"/></svg>Маршруты</button>
-      <button class="tab" data-tab="diag" role="tab" aria-selected="false"><svg class="ico"><use href="#ic-diag"/></svg>Диагностика</button>
+      <button class="tab" data-tab="routes" role="tab" aria-selected="false"><svg class="ico"><use href="#ic-via"/></svg>Маршруты<span class="ncount" id="nc-routes"></span></button>
+      <button class="tab" data-tab="diag" role="tab" aria-selected="false"><svg class="ico"><use href="#ic-diag"/></svg>Диагностика<span class="ndot" id="nd-diag" title="Последняя проверка нашла ошибки"></span></button>
       <button class="tab" data-tab="log" role="tab" aria-selected="false"><svg class="ico"><use href="#ic-journal"/></svg>Журнал<span class="nbadge" id="nav-log-badge"></span></button>
       <button class="tab" data-tab="settings" role="tab" aria-selected="false"><svg class="ico"><use href="#ic-gear"/></svg>Настройки</button>
       <button class="tabmore" id="tab-more" aria-expanded="false" aria-label="Ещё разделы"><svg class="ico" viewBox="0 0 24 24"><g fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></g></svg>Ещё<span class="nbadge" id="more-badge"></span></button>
@@ -927,6 +1007,14 @@ textarea.input{font-family:var(--f-mono);font-size:.8125rem;min-height:150px;res
       <button class="icobtn" id="back-btn" hidden aria-label="Назад"><svg><use href="#ic-back"/></svg></button>
       <h1 id="page-title">Обзор</h1>
       <span class="pill" id="header-pill"><span class="dot"></span><span id="header-pill-text">…</span></span>
+      <span class="tbwrap">
+        <button class="icobtn" id="notif-btn" title="Уведомления" aria-label="Уведомления" aria-haspopup="true" aria-expanded="false" aria-controls="notif-pop"><svg><use href="#ic-bell"/></svg><span class="nbell" id="notif-count"></span></button>
+        <div class="npop" id="notif-pop" role="dialog" aria-label="Уведомления">
+          <div class="npop-hd"><b>Уведомления</b><span class="grow"></span><button class="rclear" id="notif-clear">очистить</button></div>
+          <div class="npop-list" id="notif-list"></div>
+          <div class="npop-ft">Хранятся 7 дней, до 100 штук · <a href="#/log/wd" id="notif-log">журнал сторожа →</a></div>
+        </div>
+      </span>
       <button class="icobtn" id="refresh-btn" title="Обновить данные" aria-label="Обновить данные"><svg><use href="#ic-refresh"/></svg></button>
       <span class="tbwrap">
         <button class="icobtn" id="theme-btn" title="Тема оформления" aria-label="Тема оформления" aria-haspopup="true" aria-expanded="false"><svg><use href="#ic-theme"/></svg></button>
@@ -950,6 +1038,8 @@ textarea.input{font-family:var(--f-mono);font-size:.8125rem;min-height:150px;res
         <!-- VPN-подключения самого Keenetic: только показ, управляются в веб-интерфейсе роутера -->
         <div class="knvpn" id="knvpn" hidden></div>
       </div>
+
+      <div class="kpis" id="kpis" hidden></div>
 
       <div class="duo">
         <!-- график трафика -->
@@ -990,7 +1080,7 @@ textarea.input{font-family:var(--f-mono);font-size:.8125rem;min-height:150px;res
           </div>
           <!-- лента watchdog -->
           <div class="card glass">
-            <h3>Перезапуски watchdog</h3>
+            <h3>Перезапуски watchdog <a class="qsub xlink" href="#/log/wd">весь журнал</a></h3>
             <div class="wd" id="wd-feed">
               <div class="empty" style="padding:14px"><svg><use href="#ic-watchdog"/></svg><b>событий нет</b><span>туннели стабильны</span></div>
             </div>
@@ -1001,7 +1091,9 @@ textarea.input{font-family:var(--f-mono);font-size:.8125rem;min-height:150px;res
 
     <!-- ════════════════ ВИД: ПРОФИЛИ ════════════════ -->
     <section class="view" data-view="profiles">
-      <div class="vhead"><h2>Профили</h2><span class="count" id="profiles-count"></span></div>
+      <div class="vhead"><h2>Профили</h2><span class="count" id="profiles-count"></span><span class="grow"></span>
+        <div class="search vsearch" id="prof-search-wrap" hidden><svg><use href="#ic-search"/></svg>
+          <input class="input" id="prof-search" type="search" placeholder="имя, сервер, канал…" autocomplete="off" aria-label="Поиск профилей"></div></div>
       <div class="hint" id="profiles-hint">Клик по карточке открывает устройства профиля. Кнопки справа: расписание, редактор, тумблер включения.</div>
       <div class="plist" id="profile-list"><div class="skel"></div><div class="skel"></div></div>
       <div class="card glass">
@@ -1088,22 +1180,22 @@ textarea.input{font-family:var(--f-mono);font-size:.8125rem;min-height:150px;res
     <!-- ════════════════ ВИД: ДИАГНОСТИКА ════════════════ -->
     <section class="view" data-view="diag">
       <div class="vhead"><h2>Диагностика</h2></div>
-      <div class="card glass" style="margin-bottom:14px">
+      <div class="card glass" data-sub="check" data-sub-label="Проверка" style="margin-bottom:14px">
         <h3>Проверка роутера <span class="qsub" id="rep-when"></span></h3>
         <div id="rep-list"><p class="hint">Службы, место на диске, время, OpenVPN с XOR, интернет, DNS и каждый включённый туннель. Отчёт можно скачать и переслать в поддержку — ключей и паролей в нём нет.</p></div>
         <div class="mfoot"><a class="btn" id="rep-file" href="cgi-bin/report?a=file" download><svg><use href="#ic-import"/></svg>Скачать отчёт</a>
           <span class="grow"></span><button class="btn primary" id="rep-run"><svg><use href="#ic-check"/></svg>Запустить все проверки</button></div>
       </div>
-      <div class="card glass" style="margin-bottom:14px">
+      <div class="card glass" data-sub="svc" data-sub-label="Сервисы" style="margin-bottom:14px">
         <h3>Доступность сервисов <span class="qsub" id="svc-when"></span></h3>
         <div id="svc-box"><p class="hint">Открываются ли сервисы через каждый работающий туннель и напрямую. Проверка занимает около 10 секунд.</p></div>
         <div class="mfoot"><span class="grow"></span><button class="btn" id="svc-run"><svg><use href="#ic-globe"/></svg>Проверить</button></div>
       </div>
-      <div class="card glass" style="margin-bottom:14px">
+      <div class="card glass" data-sub="quality" data-sub-label="Качество" style="margin-bottom:14px">
         <h3>Качество каналов <span class="qsub">среднее за 24 ч</span></h3>
         <div id="quality-list"><div class="empty"><svg><use href="#ic-diag"/></svg><b>Пока нет данных</b><span>watchdog копит статистику по активным туннелям (замер раз в 30 с)</span></div></div>
       </div>
-      <div class="card glass" style="margin-bottom:14px">
+      <div class="card glass" data-sub="conn" data-sub-label="Соединения" style="margin-bottom:14px">
         <h3>Соединения <span class="qsub" id="conn-sum"></span></h3>
         <div class="conn-tools">
           <div class="chips-f" id="conn-via" role="group" aria-label="Через что ушли соединения"></div>
@@ -1112,13 +1204,13 @@ textarea.input{font-family:var(--f-mono);font-size:.8125rem;min-height:150px;res
         </div>
         <div id="conn-list"><div class="empty"><svg><use href="#ic-via"/></svg><b>Загружаю…</b></div></div>
       </div>
-      <div class="card glass" style="margin-bottom:14px">
+      <div class="card glass" data-sub="tools" data-sub-label="Инструменты" style="margin-bottom:14px">
         <h3>Проверка выхода в интернет</h3>
         <p class="hint">Сравнивает внешний IP через туннель и напрямую через WAN — видно, что трафик реально уходит в VPN и в какой стране выход. Если IP совпадают — трафик мимо туннеля (утечка).</p>
         <div id="exit-checks"><div class="empty"><svg><use href="#ic-globe"/></svg><b>Нажмите «Проверить»</b><span>для активных туннелей</span></div></div>
         <div class="mfoot"><span class="grow"></span><button class="btn primary" id="exit-recheck"><svg><use href="#ic-refresh"/></svg>Проверить</button></div>
       </div>
-      <div class="card glass">
+      <div class="card glass" data-sub="tools">
         <h3>Сетевые инструменты</h3>
         <div class="diag-tools">
           <input class="input" id="diag-target" placeholder="хост или IP, напр. google.com" autocomplete="off" spellcheck="false" aria-label="Цель">
@@ -1136,7 +1228,7 @@ textarea.input{font-family:var(--f-mono);font-size:.8125rem;min-height:150px;res
     <!-- ════════════════ ВИД: ЖУРНАЛ ════════════════ -->
     <section class="view" data-view="log">
       <div class="vhead"><h2>Журнал</h2></div>
-      <div class="card glass" style="margin-bottom:14px">
+      <div class="card glass" data-sub="ovpn" data-sub-label="OpenVPN">
         <h3>Лог OpenVPN</h3>
         <div class="logtools">
           <label class="chk"><input type="checkbox" id="log-auto" checked>автообновление (3 с)</label>
@@ -1146,7 +1238,7 @@ textarea.input{font-family:var(--f-mono);font-size:.8125rem;min-height:150px;res
         </div>
         <pre class="logpre" id="log-box">загрузка…</pre>
       </div>
-      <div class="card glass">
+      <div class="card glass" data-sub="wd" data-sub-label="Watchdog">
         <h3>Watchdog · переподключения</h3>
         <div class="logtools">
           <span class="daemon" id="watchdog-status"><span class="dot"></span>—</span>
@@ -1161,7 +1253,7 @@ textarea.input{font-family:var(--f-mono);font-size:.8125rem;min-height:150px;res
     <!-- ════════════════ ВИД: НАСТРОЙКИ ════════════════ -->
     <section class="view" data-view="settings">
       <div class="vhead"><h2>Настройки</h2></div>
-      <div class="card glass" style="margin-bottom:14px">
+      <div class="card glass" data-sub="general" data-sub-label="Общие" style="margin-bottom:14px">
         <h3>Тема оформления</h3>
         <div class="theme-grid" id="theme-grid"></div>
         <div class="custom-row" id="custom-row">
@@ -1171,20 +1263,20 @@ textarea.input{font-family:var(--f-mono);font-size:.8125rem;min-height:150px;res
           <button class="btn" id="custom-apply"><svg><use href="#ic-check"/></svg>Применить свою</button>
         </div>
       </div>
-      <div class="card glass" style="margin-bottom:14px">
+      <div class="card glass" data-sub="general">
         <div class="setrow">
           <div class="stext"><b>Автозапуск VPN при загрузке роутера</b>
             <span>enabled-профили поднимутся сами после перезагрузки</span></div>
           <button class="tgl" id="autostart-toggle" role="switch" aria-checked="false" aria-label="Автозапуск VPN"></button>
         </div>
       </div>
-      <div class="card glass" style="margin-bottom:14px">
+      <div class="card glass" data-sub="access" data-sub-label="Доступ">
         <h3>Доступ к панели</h3>
         <p class="hint" id="acl-hint">&nbsp;</p>
         <div id="acl-list"></div>
         <div class="mfoot"><span class="grow"></span><button class="btn primary" id="acl-save"><svg><use href="#ic-check"/></svg>Сохранить</button></div>
       </div>
-      <div class="card glass" style="margin-bottom:14px">
+      <div class="card glass" data-sub="update" data-sub-label="Обновление">
         <h3>Обновление</h3>
         <div class="setrow">
           <div class="stext"><b id="upd-ver">&nbsp;</b><span id="upd-note">&nbsp;</span></div>
@@ -1194,7 +1286,7 @@ textarea.input{font-family:var(--f-mono);font-size:.8125rem;min-height:150px;res
         </div>
         <pre class="logpre" id="upd-log" hidden style="margin-top:12px"></pre>
       </div>
-      <div class="card glass" style="margin-bottom:14px">
+      <div class="card glass" data-sub="backup" data-sub-label="Копии">
         <h3>Резервная копия настроек</h3>
         <p class="hint">Профили вместе с ключами, привязки устройств, маршруты и расписания. Храните файл как пароль.</p>
         <div class="diag-btns">
@@ -1205,7 +1297,7 @@ textarea.input{font-family:var(--f-mono);font-size:.8125rem;min-height:150px;res
         </div>
         <div id="bk-list"></div>
       </div>
-      <div class="card glass" id="sysinfo">
+      <div class="card glass" id="sysinfo" data-sub="system" data-sub-label="Система">
         <h3>Система <span style="float:right;font-family:var(--f-mono);text-transform:none" id="sys-arch"></span></h3>
         <div class="sysgrid">
           <div class="mi"><small>Модель</small><b id="sys-model">—</b></div>
@@ -1913,7 +2005,7 @@ function switchTab(name,opts){
   $('#page-title').textContent=TAB_TITLES[name];
   $('.side').classList.remove('more'); $('#tab-more').setAttribute('aria-expanded','false');
   $('#tab-more').classList.toggle('active',['diag','log','settings'].includes(name));
-  history.replaceState(null,'','#/'+name);
+  history.replaceState(null,'','#/'+name+(SUBS[name]?'/'+SUB_CUR[name]:''));
   (ON_ENTER[name]||(()=>{}))();
 }
 function goBack(){
@@ -1933,7 +2025,7 @@ document.querySelector('.nav').addEventListener('keydown',e=>{
   const i=(VALID_TABS.indexOf(CUR_TAB)+dir+VALID_TABS.length)%VALID_TABS.length;
   switchTab(VALID_TABS[i]); $$('.tab')[i].focus(); e.preventDefault();
 });
-addEventListener('hashchange',()=>switchTab((location.hash.match(/^#\/(\w+)/)||[])[1]||'overview'));
+addEventListener('hashchange',navFromHash);
 
 /* ════════════════════════════ СТАТУС-ПИЛЮЛЯ ════════════════════════════ */
 function setPill(on,text){
@@ -1954,8 +2046,10 @@ async function loadStatusBasic(){
       running:((t.match(/running=(.*)/)||[])[1]||'').split(',').filter(Boolean)};
     setPill(true,'online');   // пилюля = доступность панели; статус VPN — на дашборде
     document.body.classList.remove('stale');
+    if(LINK_LOST){ notify('warn','Связь с роутером пропадала: '+hhmm(LINK_LOST)+'–'+hhmm(Date.now())); LINK_LOST=0; }
   }catch(e){
     setPill(false,'offline');
+    if(!LINK_LOST) LINK_LOST=Date.now();
     // связи нет — данные на экране протухли; глушим поток, иначе самый заметный элемент
     // страницы продолжает «показывать трафик» по значениям неизвестной давности
     document.body.classList.add('stale');
@@ -2034,11 +2128,11 @@ async function loadProfiles(){
   PROFILES_LOADED=true;
   // сбрасываем устаревший внешний IP для профилей, чей running сменился (карта выхода не должна врать)
   arr.forEach(np=>{ const old=STATE.profiles.find(x=>x.name===np.name);
-    if(old && !!old.running!==!!np.running) delete STATE.checkip[np.name]; });
+    if(old && !!old.running!==!!np.running){ delete STATE.checkip[np.name]; tunnelEvent(np); } });
   const sig=JSON.stringify(arr);
   if(sig===PROFILES_SIG) return;
   PROFILES_SIG=sig; STATE.profiles=arr;
-  renderAllOverview();
+  renderAllOverview(); updNavCounts(); renderKpis();
   ensureXorFlags();
 }
 function renderAllOverview(){
@@ -2259,6 +2353,7 @@ const TOG_LIMIT=on=>on?21:10;
 function budgetSec(on){ return Math.round((1500+7*1200+(TOG_LIMIT(on)-8)*3000)/1000); }
 async function profileToggle(name,on){
   if(TOGGLE_BUSY[name]) return;
+  USER_TOG[name]=Date.now();             // своё нажатие — не уведомление
   TOGGLE_BUSY[name]=true;
   setToggling(name,on);
   const p=STATE.profiles.find(x=>x.name===name);
@@ -2363,7 +2458,7 @@ function updateRates(dev,now){
       out[slot]={rxr:Math.max(0,(rx-p.rx)/dt),txr:Math.max(0,(tx-p.tx)/dt)};
     } else out[slot]={rxr:0,txr:0};
   }
-  STATE.rateRaw=next; STATE.rate=out;
+  STATE.rateRaw=next; STATE.rate=out; renderKpis();
 }
 function niceMax(v){ if(v<=1024) return 1024; return Math.pow(2,Math.ceil(Math.log2(v))); }
 function renderChart(){
@@ -2462,12 +2557,14 @@ function renderWdFeed(lines){
 }
 async function pollWatchdog(){
   let d; try{ d=await API.json('pinglog'); }catch(e){ return; }
+  if(STATE.watchdog==='running'&&d.watchdog!=='running') notify('bad','Сторож туннелей остановлен','#/log/wd');
+  if(STATE.watchdog&&STATE.watchdog!=='running'&&d.watchdog==='running') notify('ok','Сторож туннелей снова работает','#/log/wd');
   STATE.watchdog=d.watchdog;
   const wb=$('#wd-badge'); wb.hidden=false;
   wb.classList.toggle('warnb',d.watchdog!=='running');
   $('#wd-badge-text').textContent='watchdog: '+(d.watchdog==='running'?'работает':'остановлен');
   const lines=d.lines||[];
-  renderWdFeed(lines);
+  STATE.wdLines=lines; renderWdFeed(lines); renderKpis(); updNavCounts();
   if(!lines.length) return;
   // Storage может быть запрещён политикой браузера/приватным режимом: без try необработанный
   // реджект валил pollWatchdog каждые 30с и лента с бейджем замирали после первого тика
@@ -2481,6 +2578,7 @@ async function pollWatchdog(){
   if(idx<0) return;                                    // лог очищен/ротирован — тихо
   const fresh=lines.slice(idx+1).filter(l=>/перезапуск/.test(l));
   if(!fresh.length) return;
+  fresh.forEach(l=>notify('bad','Перезапуск: '+l.replace(/^\S+\s+\S+\s+/,''),'#/log/wd','wd:'+l));
   // на «Журнале» события и так видны в ленте — не дублируем тостами, только бейдж молчит там же
   if(CUR_TAB!=='log'){
     if(fresh.length>3) toast('watchdog: '+fresh.length+' перезапусков туннелей','error');
@@ -2503,7 +2601,13 @@ function renderProfilesView(){
       '<b>Профилей пока нет</b><span>добавьте первый .ovpn в форме ниже</span></div></div>';
     return;
   }
-  list.innerHTML=STATE.profiles.map(p=>{
+  const q=($('#prof-search').value||'').trim().toLowerCase();
+  $('#prof-search-wrap').hidden=STATE.profiles.length<4&&!q;
+  const shown=STATE.profiles.filter(p=>!q||[p.name,p.remote,wanLabel(p.wan)].join(' ').toLowerCase().includes(q));
+  if(q) $('#profiles-count').textContent='найдено '+shown.length+' из '+STATE.profiles.length;
+  if(!shown.length){ list.innerHTML='<div class="card glass"><div class="empty"><svg><use href="#ic-search"/></svg>'+
+    '<b>Ничего не найдено</b><span>уточните запрос</span></div></div>'; return; }
+  list.innerHTML=shown.map(p=>{
     const dot=p.running?'live':(p.enabled?'pending':'');
     const st=p.running?'подключено':(p.enabled?'запуск…':'выключен');
     const devb=p.mode==='all'?'весь LAN':(p.devices_count>0
@@ -2520,15 +2624,18 @@ function renderProfilesView(){
           '</div>'+
         '</div>'+
         '<span class="pstate">'+st+'</span>'+
+        '<button class="icobtn" data-act="test" title="Проверить туннель" aria-label="Проверить туннель '+esc(p.name)+'"><svg><use href="#ic-test"/></svg></button>'+
         '<button class="icobtn" data-act="sched" title="Расписание" aria-label="Расписание '+esc(p.name)+'"><svg><use href="#ic-sched"/></svg></button>'+
         '<button class="icobtn" data-act="edit" title="Редактировать" aria-label="Редактировать '+esc(p.name)+'"><svg><use href="#ic-edit"/></svg></button>'+
         '<button class="tgl'+(p.enabled?' on':'')+(TOGGLE_BUSY[p.name]?' busy':'')+'" data-act="tgl" '+
           'aria-label="'+(p.enabled?'Выключить':'Включить')+' '+esc(p.name)+'"></button>'+
       '</div>'+
+      '<div class="ptest'+(PTEST[p.name]?' show':'')+'" data-ptest aria-live="polite">'+(PTEST[p.name]||'')+'</div>'+
       '<div class="sched-box" data-sched-box></div>'+
     '</div>';
   }).join('');
 }
+$('#prof-search').addEventListener('input',renderProfilesView);
 $('#profile-list').addEventListener('click',e=>{
   const card=e.target.closest('.pcard'); if(!card) return;
   const name=card.dataset.name;
@@ -2537,6 +2644,7 @@ $('#profile-list').addEventListener('click',e=>{
   if(act==='tgl'){ profileToggle(name,!actEl.classList.contains('on')); return; }
   if(act==='edit'){ editProfile(name); return; }
   if(act==='sched'){ toggleSchedule(name,card); return; }
+  if(act==='test'){ testProfile(name,card); return; }
   if(act==='info'){ window.DEV_TARGET=name; switchTab('devices'); }
 });
 $('#profile-list').addEventListener('keydown',e=>{
@@ -2861,7 +2969,8 @@ function renderDevs(){
     return '<label class="drow"><input type="checkbox" data-i="'+i+'"'+(d.selected?' checked':'')+'>'+
       '<div class="dinfo"><div class="dname">'+esc(d.name||d.ip)+'</div>'+
       '<div class="dsub">'+esc(d.ip)+' · '+esc(d.mac||'—')+'</div></div>'+
-      (d.iface?'<span class="ib">'+esc(d.iface)+'</span>':'')+'</label>';
+      (d.iface?'<span class="ib">'+esc(d.iface)+'</span>':'')+
+      '<a class="dconn" href="#/diag/conn?client='+encodeURIComponent(d.ip)+'" title="Соединения устройства '+esc(d.name||d.ip)+'">соединения →</a></label>';
   }).join('')
   : !DEVS_LOADED
     ? '<div class="empty"><svg><use href="#ic-alert"/></svg><b>Список недоступен</b>'+
@@ -3019,7 +3128,8 @@ function renderRoutes(){
   for(const c of ROUTES_SEL) if(!ROUTES_ARR.some(r=>r.cidr===c)) ROUTES_SEL.delete(c);
   { const n=ROUTES_ARR.length, dn=ROUTES_ARR.filter(r=>r.direct).length;
     $('#routes-count').textContent=n
-      ? n+' '+plural(n,['маршрут','маршрута','маршрутов'])+' · через VPN '+(n-dn)+' · напрямую '+dn : ''; }
+      ? n+' '+plural(n,['маршрут','маршрута','маршрутов'])+' · через VPN '+(n-dn)+' · напрямую '+dn : '';
+    ROUTES_N=n; updNavCounts(); }
   // i — индекс в полном ROUTES_ARR, а не в отфильтрованном: по нему работают одиночные действия
   const rows=ROUTES_ARR.map((r,i)=>({r,i})).filter(x=>routeMatches(x.r));
   $('#routes-list').innerHTML=rows.length?rows.map(({r,i})=>{
@@ -3293,7 +3403,8 @@ async function loadQuality(){
     const rc=rtt==null?'':rtt<120?'q-good':rtt<250?'q-warn':'q-bad';
     const lc=loss<1?'q-good':loss<10?'q-warn':'q-bad';
     const uc=up>=99?'q-good':up>=90?'q-warn':'q-bad';
-    return '<div class="qrow"><span class="qn">'+esc(q.name)+'</span>'+
+    const qp=STATE.profiles.find(x=>x.name===q.name);
+    return '<div class="qrow"><span class="qn">'+(qp&&qp.running?'<a class="xlink" href="#/diag/conn?via=tun_invnet'+esc(qp.slot)+'" title="Соединения через '+esc(q.name)+'">'+esc(q.name)+'</a>':esc(q.name))+'</span>'+
       '<span class="qm"><small>пинг</small><b class="'+rc+'">'+(rtt==null?'—':rtt+' мс')+'</b></span>'+
       '<span class="qm"><small>потери</small><b class="'+lc+'">'+(loss<10?loss.toFixed(1):Math.round(loss))+'%</b></span>'+
       '<span class="qm"><small>аптайм 24ч</small><b class="'+uc+'">'+pct(up)+'%</b></span>'+
@@ -3313,12 +3424,15 @@ async function runReport(){
   try{
     const d=await API.json('report');
     const bad=d.checks.filter(c=>c.st==='bad').length, warn=d.checks.filter(c=>c.st==='warn').length;
+    REP_LAST={bad,warn,ts:d.ts}; try{ localStorage.setItem(REP_KEY,JSON.stringify(REP_LAST)); }catch(e){}
+    if(bad) notify('bad','Проверка роутера: '+bad+' '+plural(bad,['ошибка','ошибки','ошибок']),'#/diag/check','rep:'+d.ts);
+    updNavCounts(); renderKpis();
     $('#rep-when').textContent=(bad?bad+' '+plural(bad,['ошибка','ошибки','ошибок']):warn?warn+' '+plural(warn,['замечание','замечания','замечаний']):'всё в порядке')+' · '+fmtTime(d.ts);
     // сначала то, что требует внимания
     const ord={bad:0,warn:1,info:2,ok:3};
     $('#rep-list').innerHTML=d.checks.slice().sort((a,c)=>ord[a.st]-ord[c.st]).map(c=>
       '<div class="rep '+esc(c.st)+'"><span class="rm" aria-label="'+esc(c.st)+'">'+(REP_MARK[c.st]||'')+'</span>'+
-      '<span><span class="rt">'+esc(c.title)+'</span>'+(c.detail?'<br><span class="rd">'+esc(c.detail)+'</span>':'')+'</span></div>').join('');
+      '<span><span class="rt">'+esc(c.title)+'</span>'+repGo(c)+(c.detail?'<br><span class="rd">'+esc(c.detail)+'</span>':'')+'</span></div>').join('');
   }catch(e){ $('#rep-when').textContent='не удалось: '+(e.message||'нет связи'); }
   finally{ b.disabled=false; }
 }
@@ -3335,7 +3449,7 @@ function renderSvc(d){
   const cell={}; d.cells.forEach(c=>cell[c.ch+'|'+c.svc]=c);
   $('#svc-when').textContent='проверено в '+fmtTime(d.ts);
   $('#svc-box').innerHTML='<div class="svc-wrap"><table class="svct"><thead><tr><th>Сервис</th>'+
-    d.channels.map(ch=>'<th>'+esc(svcChLabel(ch))+'</th>').join('')+'</tr></thead><tbody>'+
+    d.channels.map(ch=>'<th><a class="xlink" href="#/diag/conn?via='+encodeURIComponent(ch)+'" title="Соединения через этот канал">'+esc(svcChLabel(ch))+'</a></th>').join('')+'</tr></thead><tbody>'+
     d.services.map(s=>'<tr><td>'+esc(s)+'</td>'+d.channels.map(ch=>{ const c=cell[ch+'|'+s];
       return '<td class="c">'+(!c?'—':c.ok?'<span class="y">открывается</span><span class="ms">'+c.ms+' мс</span>':'<span class="n">нет</span>')+'</td>'; }).join('')+'</tr>').join('')+
     '</tbody></table></div>';
@@ -3635,6 +3749,224 @@ async function loadAll(){
 }
 $('#refresh-btn').addEventListener('click',loadAll);
 
+/* ════════════════════════════ ПОДВКЛАДКИ И ПЕРЕХОДЫ ════════════════════════════ */
+// Раздел с карточками data-sub получает строку подвкладок; видна одна группа карточек.
+// Подвкладка — в адресе (#/diag/conn), последняя открытая запоминается по разделу.
+// Параметры после «?» задают фильтр на месте: #/diag/conn?via=tun_invnet2, ?client=IP,
+// #/profiles?find=Oslo — так любой экран может сослаться на нужное место другого.
+const SUB_KEY='invnet-sub-v1', SUBS={};
+let SUB_CUR={};
+function initSubtabs(){
+  try{ SUB_CUR=JSON.parse(localStorage.getItem(SUB_KEY)||'{}')||{}; }catch(e){ SUB_CUR={}; }
+  $$('.view').forEach(v=>{
+    const view=v.dataset.view, cards=[...v.children].filter(c=>c.matches('.card[data-sub]'));
+    if(!cards.length) return;
+    const list=[];
+    cards.forEach(c=>{ if(!list.some(x=>x.key===c.dataset.sub)) list.push({key:c.dataset.sub,label:c.dataset.subLabel||c.dataset.sub}); });
+    SUBS[view]=list; v.dataset.subs='1';
+    const bar=document.createElement('div');
+    bar.className='subtabs'; bar.setAttribute('role','tablist'); bar.setAttribute('aria-label','Подразделы: '+TAB_TITLES[view]);
+    bar.innerHTML=list.map(x=>'<button type="button" class="subtab" role="tab" id="st-'+view+'-'+x.key+'" data-sub="'+x.key+
+      '" aria-selected="false" tabindex="-1">'+esc(x.label)+'</button>').join('')+
+      '<span class="grow"></span><button type="button" class="foldall" data-foldall>Свернуть всё</button>';
+    const head=v.querySelector(':scope>.vhead'); if(head) head.after(bar); else v.prepend(bar);
+    cards.forEach(c=>{ c.setAttribute('role','tabpanel'); c.setAttribute('aria-labelledby','st-'+view+'-'+c.dataset.sub); });
+    bar.addEventListener('click',e=>{
+      const b=e.target.closest('[data-sub]'); if(b){ showSub(view,b.dataset.sub,true); return; }
+      if(e.target.closest('[data-foldall]')) foldAll(view);
+    });
+    bar.addEventListener('keydown',e=>{
+      if(!['ArrowRight','ArrowLeft','Home','End'].includes(e.key)||!e.target.closest('[data-sub]')) return;
+      e.preventDefault(); e.stopPropagation();
+      const i=list.findIndex(x=>x.key===SUB_CUR[view]);
+      const n=e.key==='Home'?0:e.key==='End'?list.length-1:(i+(e.key==='ArrowRight'?1:-1)+list.length)%list.length;
+      showSub(view,list[n].key,true); bar.querySelector('[data-sub="'+list[n].key+'"]').focus();
+    });
+    if(!list.some(x=>x.key===SUB_CUR[view])) SUB_CUR[view]=list[0].key;
+    showSub(view,SUB_CUR[view],false);
+  });
+}
+function showSub(view,key,user){
+  const list=SUBS[view]; if(!list) return;
+  if(!list.some(x=>x.key===key)) key=list[0].key;
+  SUB_CUR[view]=key; try{ localStorage.setItem(SUB_KEY,JSON.stringify(SUB_CUR)); }catch(e){}
+  const v=$('.view[data-view="'+view+'"]');
+  v.querySelectorAll(':scope>.subtabs [data-sub]').forEach(b=>{ const on=b.dataset.sub===key;
+    b.setAttribute('aria-selected',String(on)); b.tabIndex=on?0:-1; });
+  [...v.children].filter(c=>c.matches('.card[data-sub]')).forEach(c=>c.classList.toggle('subhide',c.dataset.sub!==key));
+  updFoldAll(view);
+  if(user&&view===CUR_TAB) history.replaceState(null,'','#/'+view+'/'+key);
+}
+function foldAll(view){
+  const cards=$$('.view[data-view="'+view+'"] .card.fold:not(.subhide)');
+  const fold=cards.some(c=>!c.classList.contains('folded'));
+  cards.forEach(c=>c._fold&&c._fold(fold)); updFoldAll(view);
+}
+function updFoldAll(view){
+  const b=$('.view[data-view="'+view+'"] [data-foldall]'); if(!b) return;
+  const cards=$$('.view[data-view="'+view+'"] .card.fold:not(.subhide)');
+  b.hidden=!cards.length;
+  b.textContent=cards.some(c=>!c.classList.contains('folded'))?'Свернуть всё':'Развернуть всё';
+}
+function parseHash(){
+  const m=location.hash.match(/^#\/(\w+)(?:\/(\w+))?(?:\?(.*))?$/)||[];
+  return {view:m[1]||'overview',sub:m[2]||'',q:Object.fromEntries(new URLSearchParams(m[3]||''))};
+}
+function navFromHash(){
+  const h=parseHash(), view=VALID_TABS.includes(h.view)?h.view:'overview';
+  // фильтры ставим ДО switchTab: его ON_ENTER сразу грузит данные с этим фильтром
+  if(view==='diag'&&('via' in h.q||'client' in h.q)){
+    CONN.via=h.q.via||''; CONN.client=h.q.client||''; CONN.all=false;
+    if(!h.sub) h.sub='conn';
+    if(CUR_TAB==='diag') loadConnections();
+  }
+  if(view==='profiles'&&'find' in h.q){ $('#prof-search').value=h.q.find; renderProfilesView(); }
+  if(SUBS[view]&&h.sub) showSub(view,h.sub,false);
+  switchTab(view);
+  history.replaceState(null,'','#/'+view+(SUBS[view]?'/'+SUB_CUR[view]:''));
+}
+
+/* ════════════════════════════ УВЕДОМЛЕНИЯ ════════════════════════════ */
+// Журнал событий панели: туннель подключился/отключился сам, перезапуск сторожем, сторож
+// остановлен, связь пропадала, проверка нашла ошибки, вышло обновление. Хранится в браузере
+// (7 дней, до 100); события, случившиеся при закрытой панели, видны по журналу сторожа на роутере.
+const NOTIF_KEY='invnet-notif-v1', NOTIF_TTL=7*864e5, NOTIF_MAX=100;
+let NOTIF=[], LINK_LOST=0;
+const USER_TOG={};
+const hhmm=t=>new Date(t).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
+function notifLoad(){
+  try{ NOTIF=JSON.parse(localStorage.getItem(NOTIF_KEY)||'[]'); }catch(e){ NOTIF=[]; }
+  if(!Array.isArray(NOTIF)) NOTIF=[];
+  const lim=Date.now()-NOTIF_TTL; NOTIF=NOTIF.filter(n=>n&&n.t>lim).slice(0,NOTIF_MAX);
+}
+function notifSave(){ try{ localStorage.setItem(NOTIF_KEY,JSON.stringify(NOTIF)); }catch(e){} }
+function notify(kind,text,href,key){
+  notifLoad();
+  if(key&&NOTIF.some(n=>n.key===key)) return;
+  NOTIF.unshift({t:Date.now(),kind,text,href:href||'',key:key||'',read:false});
+  NOTIF=NOTIF.slice(0,NOTIF_MAX); notifSave(); renderNotif();
+}
+function notifTime(t){
+  const d=new Date(t), now=new Date();
+  return d.toDateString()===now.toDateString()?hhmm(t)
+    :d.toLocaleDateString('ru-RU',{day:'2-digit',month:'2-digit'})+' '+hhmm(t);
+}
+function renderNotif(){
+  const un=NOTIF.filter(n=>!n.read).length, b=$('#notif-count');
+  b.textContent=un>99?'99+':un; b.classList.toggle('show',un>0);
+  $('#notif-btn').setAttribute('aria-label',un?'Уведомления, непрочитанных: '+un:'Уведомления');
+  if(!$('#notif-pop').classList.contains('open')) return;
+  $('#notif-clear').hidden=!NOTIF.length;
+  $('#notif-list').innerHTML=NOTIF.length?NOTIF.map(n=>{
+    const cls='nitem '+esc(n.kind||'')+(n.read?'':' unread'), inner='<span class="nk"></span><span class="nx">'+esc(n.text)+
+      '</span><span class="nt">'+notifTime(n.t)+'</span>';
+    return n.href?'<a class="'+cls+'" href="'+esc(n.href)+'">'+inner+'</a>':'<div class="'+cls+'">'+inner+'</div>';
+  }).join(''):'<div class="empty"><svg><use href="#ic-bell"/></svg><b>Событий нет</b><span>здесь появятся отключения туннелей, перезапуски и найденные ошибки</span></div>';
+}
+function notifOpen(open){
+  const pop=$('#notif-pop'), btn=$('#notif-btn');
+  pop.classList.toggle('open',open); btn.setAttribute('aria-expanded',String(open));
+  if(open){
+    notifLoad(); renderNotif();
+    NOTIF.forEach(n=>n.read=true); notifSave();       // прочитанными считаем после показа: выделение видно в этот раз
+    const b=$('#notif-count'); b.classList.remove('show');
+  }
+}
+function initNotif(){
+  notifLoad(); renderNotif();
+  $('#notif-btn').addEventListener('click',e=>{ e.stopPropagation(); notifOpen(!$('#notif-pop').classList.contains('open')); });
+  $('#notif-pop').addEventListener('click',e=>{ if(e.target.closest('a')) notifOpen(false); });
+  $('#notif-clear').addEventListener('click',e=>{ e.stopPropagation(); NOTIF=[]; notifSave(); renderNotif(); });
+  document.addEventListener('click',e=>{ if(!e.target.closest('#notif-pop,#notif-btn')) notifOpen(false); });
+  document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&$('#notif-pop').classList.contains('open')){ notifOpen(false); $('#notif-btn').focus(); } });
+  addEventListener('storage',e=>{ if(e.key===NOTIF_KEY){ notifLoad(); renderNotif(); } });   // другая вкладка панели
+}
+function tunnelEvent(p){
+  if(Date.now()-(USER_TOG[p.name]||0)<120000) return;   // включил/выключил сам — не новость
+  if(p.running) notify('ok','Туннель «'+p.name+'» подключился','#/profiles?find='+encodeURIComponent(p.name));
+  else notify(p.enabled?'bad':'warn','Туннель «'+p.name+'» '+(p.enabled?'отключился':'выключен (расписание или другая вкладка)'),
+    '#/profiles?find='+encodeURIComponent(p.name));
+}
+
+/* ════════════════════════════ СЧЁТЧИКИ В МЕНЮ, ИТОГИ ════════════════════════════ */
+const REP_KEY='invnet-rep-last';
+let REP_LAST=null, ROUTES_N=null;
+try{ REP_LAST=JSON.parse(localStorage.getItem(REP_KEY)||'null'); }catch(e){}
+function updNavCounts(){
+  const all=STATE.profiles.length, run=STATE.profiles.filter(p=>p.running).length;
+  $('#nc-profiles').textContent=all?run+'/'+all:'';
+  $('#nc-profiles').title=all?'работает '+run+' из '+all:'';
+  $('#nc-routes').textContent=ROUTES_N?ROUTES_N:'';
+  const bad=!!(REP_LAST&&REP_LAST.bad)||(STATE.watchdog&&STATE.watchdog!=='running');
+  $('#nd-diag').classList.toggle('show',!!bad);
+  $('#nd-diag').title=STATE.watchdog&&STATE.watchdog!=='running'?'Сторож туннелей остановлен':'Последняя проверка нашла ошибки';
+  // на телефоне «Диагностика» спрятана под «Ещё» — точку дублируем туда же
+  $('#tab-more').classList.toggle('alert',!!bad);
+}
+function wdRestarts24(){
+  const lim=Date.now()-864e5;
+  return (STATE.wdLines||[]).filter(l=>{ if(!/перезапуск/.test(l)) return false;
+    const t=Date.parse(l.slice(0,19).replace(' ','T')); return !isNaN(t)&&t>=lim; }).length;
+}
+let KPI_SIG='';
+function renderKpis(){
+  const box=$('#kpis'); if(!box) return;
+  const all=STATE.profiles.length;
+  if(!all){ box.hidden=true; KPI_SIG=''; return; }
+  const run=STATE.profiles.filter(p=>p.running);
+  let top=null; run.forEach(p=>{ const r=STATE.rate[p.slot]; if(r&&(!top||r.rxr+r.txr>top.r.rxr+top.r.txr)) top={p,r}; });
+  const rs=wdRestarts24(), rep=REP_LAST;
+  const k=[
+    {h:'#/profiles',s:'Туннели',b:run.length+' из '+all,c:run.length?'k-ok':'',x:run.length?'работают':'все выключены'},
+    top&&STATE.rateKnown
+      ? {h:'#/diag/conn?via=tun_invnet'+top.p.slot,s:'Больше всего трафика',b:top.p.name,x:'↓ '+fmtRate(top.r.rxr)+' · ↑ '+fmtRate(top.r.txr)}
+      : {h:'#/diag/conn',s:'Больше всего трафика',b:'—',x:run.length?'скорость по туннелям недоступна':'нет активных туннелей'},
+    {h:'#/log/wd',s:'Перезапуски за 24 ч',b:String(rs),c:rs?'k-bad':'',x:STATE.watchdog==='running'?'сторож работает':STATE.watchdog?'сторож остановлен':'—'},
+    {h:'#/diag/check',s:'Проверка роутера',b:!rep?'не запускалась':rep.bad?rep.bad+' '+plural(rep.bad,['ошибка','ошибки','ошибок']):rep.warn?rep.warn+' '+plural(rep.warn,['замечание','замечания','замечаний']):'всё в порядке',
+      c:rep&&rep.bad?'k-bad':rep&&!rep.warn?'k-ok':'',x:rep?'в '+fmtTime(rep.ts):'нажмите, чтобы запустить'}
+  ];
+  const html=k.map(o=>'<a class="kpi" href="'+esc(o.h)+'"><small>'+esc(o.s)+'</small><b class="'+(o.c||'')+'">'+esc(o.b)+'</b><span>'+esc(o.x)+'</span></a>').join('');
+  if(html===KPI_SIG) return; KPI_SIG=html; box.innerHTML=html; box.hidden=false;
+}
+function fmtRate(v){ return fmtBytes(v||0)+'/с'; }
+async function primeCounters(){
+  if(ROUTES_N===null){ try{ const r=await API.json('routes'); if(Array.isArray(r)&&ROUTES_N===null){ ROUTES_N=r.length; updNavCounts(); } }catch(e){} }
+  try{ const d=await API.json('update'); if(d&&d.available) notify('info','Доступна версия invnet '+d.available,'#/settings/update','upd:'+d.available); }catch(e){}
+}
+// ссылка из пункта проверки к месту, где это чинится
+function repGo(c){
+  if(c.st!=='bad'&&c.st!=='warn') return '';
+  const id=String(c.id||''); let h='',t='';
+  if(id.startsWith('p-')){ h='#/profiles?find='+encodeURIComponent(id.slice(2)); t='к профилю'; }
+  else if(id==='watchdog'){ h='#/log/wd'; t='журнал сторожа'; }
+  else if(id==='ver'){ h='#/settings/update'; t='обновить'; }
+  else if(id==='disk'||id==='xor'||id==='time'){ h='#/settings/system'; t='о системе'; }
+  else if(id==='net'||id==='dns'){ h='#/diag/tools'; t='инструменты'; }
+  return h?'<a class="rgo xlink" href="'+h+'">'+t+' →</a>':'';
+}
+
+/* ════════════════════════════ ТЕСТ ПРОФИЛЯ ════════════════════════════ */
+// Кнопка на карточке: внешний IP и страна через этот туннель + время ответа. Результат
+// живёт до перезагрузки страницы и переживает перерисовку списка (PTEST).
+const PTEST={};
+async function testProfile(name,card){
+  const p=STATE.profiles.find(x=>x.name===name); if(!p) return;
+  const box=card.querySelector('[data-ptest]');
+  const put=h=>{ PTEST[name]=h; const b=$('#profile-list .pcard[data-name="'+CSS.escape(name)+'"] [data-ptest]')||box;
+    b.innerHTML=h; b.classList.add('show'); };
+  const links='<a class="xlink" href="#/diag/conn?via=tun_invnet'+esc(p.slot)+'">соединения →</a>';
+  if(!p.running){ put('<span class="pt-bad">Туннель не запущен</span> — включите его тумблером, затем проверьте.'); return; }
+  put('<span class="spinner"></span> проверяю выход через «'+esc(name)+'»…');
+  const t0=performance.now();
+  try{
+    const d=await API.json('checkip',{profile:name}); if(d.error) throw new Error(d.error);
+    const ms=Math.round(performance.now()-t0);
+    STATE.checkip[name]=d; renderTopo();
+    put('✓ выход '+esc(ccFlag(d.country)+' '+(ccName(d.country)||'—'))+' <span class="pt-ip">'+esc(d.ip||'')+'</span> · ответ за '+
+      (ms<1000?ms+' мс':(ms/1000).toFixed(1).replace('.',',')+' с')+links);
+  }catch(e){ put('<span class="pt-bad">✕ '+esc(e.message||'нет ответа через туннель')+'</span>'+links); }
+}
+
 /* ════════════════════════════ СВОРАЧИВАНИЕ ОКОН ════════════════════════════ */
 // Каждое статичное окно (.card с заголовком h3 в разделе) сворачивается кликом или
 // Enter/пробелом по заголовку. Ключ — раздел + текст заголовка без счётчиков (.qsub),
@@ -3653,8 +3985,9 @@ function initFold(){
     h.setAttribute('role','button'); h.tabIndex=0;
     const set=f=>{ card.classList.toggle('folded',f); h.setAttribute('aria-expanded',String(!f)); };
     set(!!st[key]);
-    const toggle=()=>{ const f=!card.classList.contains('folded'); set(f);
-      if(f) st[key]=1; else delete st[key]; save(); };
+    // для «Свернуть всё»: свернуть/развернуть с записью в хранилище
+    card._fold=f=>{ set(f); if(f) st[key]=1; else delete st[key]; save(); };
+    const toggle=()=>{ card._fold(!card.classList.contains('folded')); updFoldAll(view); };
     h.addEventListener('click',e=>{ if(e.target.closest('a,button,input,select,label')) return; toggle(); });
     h.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); toggle(); } });
   });
@@ -3667,7 +4000,10 @@ $$('.view').forEach(v=>{ const n=v.dataset.view; v.id='view-'+n;
   v.setAttribute('role','tabpanel'); v.setAttribute('aria-labelledby','tab-'+n); v.setAttribute('tabindex','0'); });
 initTheme();
 initFold();
-switchTab((location.hash.match(/^#\/(\w+)/)||[])[1]||'overview');
+initSubtabs();
+navFromHash();
+initNotif();
+setTimeout(primeCounters,1500);   // счётчик маршрутов и версия — фоном, не задерживая первый экран
 renderChart();          // буфер из sessionStorage виден ещё до первого полла
 loadAll();
 pollWatchdog();
