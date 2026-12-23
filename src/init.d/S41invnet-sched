@@ -24,6 +24,17 @@ is_running() {
   grep -q "S41invnet-sched" "/proc/$P/cmdline" 2>/dev/null
 }
 
+# Снять ВСЕ экземпляры, а не только записанный в pid-файл. Запущенные обновлением из панели унаследовали
+# от него отключённый TERM (trap '' в cgi-bin/update): обычный kill их не брал, и после следующего
+# обновления работали двое. Поэтому сначала TERM, затем KILL тем, кто остался.
+stop_all() {
+  for _k in TERM KILL; do
+    _l=$(ps w 2>/dev/null | awk '/[S]41invnet-sched start/{print $1}')
+    [ -n "$_l" ] || return 0
+    kill -$_k $_l 2>/dev/null; sleep 1
+  done
+}
+
 case "$1" in
   start)
     if is_running; then
@@ -36,7 +47,7 @@ case "$1" in
     echo "sched: started PID=$(cat $PIDFILE)"
     ;;
   stop)
-    is_running && kill "$(cat "$PIDFILE")" 2>/dev/null
+    stop_all
     rm -f "$PIDFILE"
     echo "sched: stopped"
     ;;

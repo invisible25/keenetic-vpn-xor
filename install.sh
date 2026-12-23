@@ -10,7 +10,7 @@
 
 set -e
 
-INVNET_VERSION=1.10.0~beta1   # OpenVPN 2.6.24 со scramble v2.1, графики по туннелям; ~ = раньше 1.10.0
+INVNET_VERSION=1.10.0~beta2   # OpenVPN 2.6.24 со scramble v2.1, графики по туннелям; ~ = раньше 1.10.0
 
 # === Цвета для красоты ===
 info()  { printf "\033[1;36m[i]\033[0m %s\n" "$1"; }
