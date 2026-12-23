@@ -927,7 +927,6 @@ textarea.input{font-family:var(--f-mono);font-size:.8125rem;min-height:150px;res
 .bk-row .bf{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bk-row .bs{color:var(--muted)}
 .bk-row a{color:var(--ink);font-weight:600;text-underline-offset:3px}
-@media(max-width:600px){.setrow{flex-wrap:wrap}.setrow .stext{flex-basis:100%}}
 
 /* ════════════════════════════ НАСТРОЙКИ ════════════════════════════ */
 .theme-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px;margin-bottom:14px}
@@ -947,6 +946,7 @@ textarea.input{font-family:var(--f-mono);font-size:.8125rem;min-height:150px;res
 .setrow .stext{flex:1;min-width:0}
 .setrow .stext b{display:block;font-size:var(--t-md)}
 .setrow .stext span{font-size:var(--t-sm);color:var(--muted)}
+@media(max-width:600px){.setrow{flex-wrap:wrap}.setrow .stext{flex-basis:100%}}
 .sysgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
 .sysextra{margin-top:12px;padding-top:12px;border-top:1px solid var(--hairline)}
 .sysextra>small{display:block;color:var(--muted);font-size:var(--t-xs);margin-bottom:7px}
@@ -1081,7 +1081,7 @@ textarea.input{font-family:var(--f-mono);font-size:.8125rem;min-height:150px;res
       <button class="tabmore" id="tab-more" aria-expanded="false" aria-label="Ещё разделы"><svg class="ico" viewBox="0 0 24 24"><g fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></g></svg>Ещё</button>
     </nav>
     <!-- версию подставляет build-ipk.sh из INVNET_VERSION при сборке пакета -->
-    <div class="sfoot">INVISIBLE NET · v1.9.1</div>
+    <div class="sfoot">INVISIBLE NET · v1.9.2</div>
   </aside>
 
   <main>
@@ -1760,6 +1760,8 @@ function apiFetch(ep,params,opt){
 const API={
   text:(ep,params)=>apiFetch(ep,params).then(r=>r.text()),
   json:(ep,params)=>apiFetch(ep,params).then(r=>r.json()),
+  // текстовые CGI отвечают 200 и при отказе: занятый лок и сбой записи превращаем в ошибку
+  save:(ep,params,body)=>API.post(ep,params,body).then(r=>r.text()).then(t=>{ if(/^(Настройки сейчас|ошибка)/.test(t.trim())) throw new Error(t.trim()); return t; }),
   post:(ep,params,body,timeout)=>apiFetch(ep,params,{method:'POST',body:body||'',timeout}),
 };
 
@@ -2940,7 +2942,7 @@ $('#m-save').addEventListener('click',async()=>{
     // иначе одно нажатие «Сохранить» при отвалившемся cgi-bin/wans стирало привязку
     const wnew=$('#m-wan-select').value;
     if(MODAL_WAN_OK && wnew!==MODAL_WAN_WAS)
-      await API.post('profile-wan',{name:MODAL_NAME},'wan='+encodeURIComponent(wnew));
+      await API.save('profile-wan',{name:MODAL_NAME},'wan='+encodeURIComponent(wnew));
     const r=await API.post('profile',{name:MODAL_NAME},
       'name='+encodeURIComponent(newName)+'&content='+encodeURIComponent(content)).then(x=>x.json());
     if(r.error) throw new Error(r.error);
@@ -2959,7 +2961,8 @@ async function deleteProfile(name,fromModal){
   if(!await confirmModal('Удалить профиль «'+name+'»? Файл .ovpn будет стёрт.'+(used.length?' Через него направлены: '+used.slice(0,5).join(', ')+(used.length>5?' и ещё '+(used.length-5):'')+'. Выберите для них другое подключение в «Маршрутах».':''))) return;
   try{
     const r=await API.text('delete-profile',{name});
-    toast(r.trim()||'Профиль удалён','ok');
+    if(!/^удал/.test(r.trim())) return toast(r.trim()||'Ошибка удаления','error');
+    toast(r.trim(),'ok');
     if(fromModal) closeModal();
     delete PTEST[name]; PROFILES_SIG=''; loadProfiles();
   }catch(e){ toast('Ошибка удаления','error'); }
@@ -3081,7 +3084,7 @@ function renderSchedBox(box){
       if(r.error) throw new Error(r.error);
       toast('Расписание «'+name+'» сохранено','ok');
       closeSched(); PROFILES_SIG=''; loadProfiles();
-    }catch(e){ toast('Ошибка сохранения расписания','error'); }
+    }catch(e){ toast(/^Настройки/.test(e.message)?e.message:'Ошибка сохранения расписания','error'); }
   });
 }
 function closeSched(){
@@ -3186,13 +3189,13 @@ function setModeButtons(m){
 async function setMode(m){
   const t=devTarget(); if(!t.profile) return;
   try{
-    await API.post('mode',{profile:t.profile},m);
+    await API.save('mode',{profile:t.profile},m);
     DEV_MODE=m;
     setModeButtons(m);
     setDevSectionOff(m==='all');
     toast(m==='all'?'Через VPN пойдёт весь LAN':'Через VPN — только выбранные устройства','ok');
     PROFILES_SIG=''; loadProfiles();
-  }catch(e){ toast('Ошибка смены режима','error'); }
+  }catch(e){ toast(/^Настройки/.test(e.message)?e.message:'Ошибка смены режима','error'); }
 }
 $('#mode-devices').addEventListener('click',()=>setMode('devices'));
 $('#mode-all').addEventListener('click',()=>setMode('all'));
@@ -3208,11 +3211,11 @@ $('#dev-save').addEventListener('click',async()=>{
   const btn=$('#dev-save'); btn.disabled=true;
   try{
     const r=t.profile
-      ? await API.post('save-devices',{profile:t.profile},body).then(x=>x.text())
-      : await API.post('save-wan-policy',{wan:t.wan,label:t.label,ndm:t.ndm},body).then(x=>x.text());
+      ? await API.save('save-devices',{profile:t.profile},body)
+      : await API.save('save-wan-policy',{wan:t.wan,label:t.label,ndm:t.ndm},body);
     toast(r.trim()||'Сохранено','ok');
     PROFILES_SIG=''; loadProfiles();
-  }catch(e){ toast('Ошибка сохранения','error'); }
+  }catch(e){ toast(/^Настройки/.test(e.message)?e.message:'Ошибка сохранения','error'); }
   finally{ btn.disabled=false; }
 });
 ON_ENTER.devices=async()=>{

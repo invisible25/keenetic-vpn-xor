@@ -42,6 +42,9 @@ meta_get() { jq -r "$2 // empty" "$META/$1.json" 2>/dev/null; }
 is_enabled() { [ "$(meta_get "$1" '.enabled')" = "true" ]; }
 
 set_meta_enabled() {
+  # тот же лок, что у CGI: иначе щелчок по тумблеру и сохранение расписания затирали бы друг друга.
+  # Не дождались — всё равно пишем: включить или выключить туннель важнее.
+  cgi_lock "$META_LOCK" || :
   if [ -f "$META/$1.json" ]; then
     jq ".enabled=$2" "$META/$1.json" > "$META/$1.json.tmp" 2>/dev/null \
     && jq -e '.' "$META/$1.json.tmp" >/dev/null 2>&1 \
@@ -49,20 +52,14 @@ set_meta_enabled() {
   else
     echo "{\"enabled\":$2}" > "$META/$1.json"
   fi
+  cgi_unlock
 }
 
 slot_of() { cat "$RUN/$1.slot" 2>/dev/null; }
 
 pid_of() { cat "$RUN/$1.pid" 2>/dev/null; }
 
-is_running() {
-  # /opt/var/run переживает перезагрузку (persistent-раздел) — pid-файл может
-  # пережить процесс, чей PID после ребута выдан чему-то другому. kill -0 сам по
-  # себе это не отличит, поэтому дополнительно сверяем, что это правда openvpn.
-  P=$(pid_of "$1"); [ -n "$P" ] || return 1
-  kill -0 "$P" 2>/dev/null || return 1
-  grep -qa openvpn "/proc/$P/cmdline" 2>/dev/null
-}
+is_running() { vpn_alive "$1"; }   # invnet-lib.sh: свой ли это openvpn, а не занятый кем-то номер
 
 used_slots() { cat "$RUN"/*.slot 2>/dev/null; }
 
@@ -253,7 +250,8 @@ stop_one() {
   PROFILE=$1
   profile_lock "$PROFILE"
   SLOT=$(slot_of "$PROFILE")
-  P=$(pid_of "$PROFILE")
+  # только свой openvpn: pid-файл переживает перезагрузку, номер мог достаться чужой программе или соседнему туннелю
+  is_running "$PROFILE" && P=$(pid_of "$PROFILE") || P=""
   [ -n "$P" ] && kill "$P" 2>/dev/null
   # Ждём РЕАЛЬНОЙ смерти процесса (kill -0 подтверждает не только память о pid,
   # но и что это до сих пор живой процесс), не просто факта отправки kill -9.
@@ -351,6 +349,22 @@ rule_remove_stale() {
   done
 }
 
+# Таблицы каналов не очищаем заранее: сторож зовёт apply каждые 30 с, и пока таблица пуста, пакет
+# проваливался к следующим полосам (устройство «через WAN» — в туннель, подсеть «только VPN» — в WAN).
+# Маршрут меняем заменой, а очищаем лишь то, на что правил уже нет, — после сверки правил.
+table_default() {  # <таблица> <интерфейс> [шлюз]; не встал — таблица пуста, а не с прежним каналом
+  ip route replace default ${3:+via "$3"} dev "$2" table "$1" 2>/dev/null || ip route flush table "$1" 2>/dev/null
+}
+tables_prune() {   # <с> <по> <файл желаемых правил>: очистить таблицы, которых нет в правилах
+  _tu=" $(awk '{ print $NF }' "$3" | sort -u | tr '\n' ' ') "; _t=$1
+  while [ "$_t" -le "$2" ]; do
+    case "$_tu" in *" $_t "*) ;; *) ip route flush table "$_t" 2>/dev/null ;; esac
+    _t=$((_t+1))
+  done
+}
+# Файл настроек есть, но не читается (обрыв записи, нет места): действующие правила не трогаем.
+conf_broken() { [ -f "$1" ] && ! jq -e 'type == "array"' "$1" >/dev/null 2>&1; }
+
 hashof() { md5sum 2>/dev/null | awk '{print $1}'; }
 
 # ---- разложить ip rule для одного профиля (по его meta + глобальным CIDR) ----
@@ -439,9 +453,7 @@ rpf_restore_unused() {
 # привязку устройства к VPN (prio 50) → исключение работает даже для VPN-устройства.
 # Иначе (.direct≠true) → подсеть В VPN через primary-профиль (prio 40).
 apply_routes() {
-  _t=230; while [ "$_t" -le 238 ]; do ip route flush table "$_t" 2>/dev/null; _t=$((_t+1)); done
-  ip route flush table "$HOLD_TABLE" 2>/dev/null   # снять прошлое blackhole-удержание
-
+  conf_broken "$ROUTES_FILE" && return 0
   WF39="$RUN/.want39"; WF40="$RUN/.want40"
   : > "$WF39"; : > "$WF40"
 
@@ -455,9 +467,7 @@ apply_routes() {
       [ "$j" -gt 8 ] && break
       DT=$((230 + j)); j=$((j+1))
       rpf_ensure_loose "$w"
-      GW=$(wan_gw "$w")
-      if [ -n "$GW" ]; then ip route replace default via "$GW" dev "$w" table "$DT" 2>/dev/null
-      else ip route replace default dev "$w" table "$DT" 2>/dev/null; fi
+      table_default "$DT" "$w" "$(wan_gw "$w")"
       # один awk на весь список, а не `echo | tr` на КАЖДЫЙ CIDR: на сотне-другой маршрутов
       # это сотни процессов и ~2с на каждом холостом apply слабого роутера (Giga SE, MIPS).
       # gsub построчный — переводы строк не схлопываются (ср. грабля с tr в apply_one).
@@ -499,20 +509,18 @@ apply_routes() {
   HF="$RUN/.routes.applyhash"
   OLDHASH=$(cat "$HF" 2>/dev/null)
 
-  if [ "$NEWHASH" = "$OLDHASH" ] \
-     && [ "$(rule_count_at 39)" = "$EXP39" ] \
-     && [ "$(rule_count_at 40)" = "$EXP40" ]; then
-    rm -f "$WF39" "$WF40"
-    return 0
+  if [ "$NEWHASH" != "$OLDHASH" ] \
+     || [ "$(rule_count_at 39)" != "$EXP39" ] \
+     || [ "$(rule_count_at 40)" != "$EXP40" ]; then
+    rule_add_missing 39 "$WF39"
+    rule_add_missing 40 "$WF40"
+    rule_remove_stale 39 "$WF39"
+    rule_remove_stale 40 "$WF40"
+    echo "$NEWHASH" > "$HF"
   fi
-
-  rule_add_missing 39 "$WF39"
-  rule_add_missing 40 "$WF40"
-  rule_remove_stale 39 "$WF39"
-  rule_remove_stale 40 "$WF40"
-
+  tables_prune 230 238 "$WF39"
+  tables_prune "$HOLD_TABLE" "$HOLD_TABLE" "$WF40"   # снять blackhole-удержание, когда туннель снова есть
   rm -f "$WF39" "$WF40"
-  echo "$NEWHASH" > "$HF"
 }
 
 # ---- сервисы и домены → своё подключение (раздел «Маршруты → Сервисы и домены») ----
@@ -752,7 +760,7 @@ unapply_domains() {
 # правило/основной маршрут (как «использовать соединение» без failover Keenetic).
 # NAT/FORWARD ставит invnet-fw.sh (assert_wanpol), персистентность — через NDM-хук.
 apply_wan_policy() {
-  _t=240; while [ "$_t" -le 249 ]; do ip route flush table "$_t" 2>/dev/null; _t=$((_t+1)); done
+  conf_broken "$WANPOL" && return 0
 
   WF_ALL="$RUN/.want_wanpol"
   : > "$WF_ALL"
@@ -764,12 +772,7 @@ apply_wan_policy() {
       PRIO=$((60 + i)); [ "$PRIO" -gt 69 ] && break   # бэнд 60..69 (≤10 каналов)
       TBL=$((240 + i))
       rpf_ensure_loose "$WIF"   # ослабить строгий rp_filter на канале (с откатом)
-      GW=$(wan_gw "$WIF")
-      if [ -n "$GW" ]; then
-        ip route replace default via "$GW" dev "$WIF" table "$TBL" 2>/dev/null
-      else
-        ip route replace default dev "$WIF" table "$TBL" 2>/dev/null
-      fi
+      table_default "$TBL" "$WIF" "$(wan_gw "$WIF")"
       echo "$e" | jq -r '.devices[]?' \
       | awk -v p="$PRIO" -v t="$TBL" '{ gsub(/[ \t\r]/, "") } $0 != "" { print p " from " $0 " lookup " t }'
       i=$((i+1))
@@ -789,6 +792,7 @@ apply_wan_policy() {
   done
 
   if [ "$NEWHASH" = "$OLDHASH" ] && [ "$LIVE_TOTAL" = "$EXP_TOTAL" ]; then
+    tables_prune 240 249 "$WF_ALL"
     rm -f "$WF_ALL"
     return 0
   fi
@@ -806,6 +810,7 @@ apply_wan_policy() {
   p=60
   while [ "$p" -le 69 ]; do rule_remove_stale "$p" "$RUN/.want_wp_$p"; rm -f "$RUN/.want_wp_$p"; p=$((p+1)); done
 
+  tables_prune 240 249 "$WF_ALL"
   rm -f "$WF_ALL"
   echo "$NEWHASH" > "$HF"
 }
@@ -1044,7 +1049,7 @@ _M
     fi
 
     run=false
-    _p=$(pid_of "$pr"); [ -n "$_p" ] && kill -0 "$_p" 2>/dev/null && run=true
+    is_running "$pr" && run=true
 
     # санитизация перед --argjson: битый .slot (гонка записи) или неожиданное
     # значение .enabled/.schedule.enabled в мете иначе валит jq для ОДНОГО профиля,

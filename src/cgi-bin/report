@@ -6,6 +6,7 @@
 # пересылать в поддержку. Адреса серверов и устройств в нём есть: они нужны для разбора.
 PATH=/opt/bin:/opt/sbin:/sbin:/bin:/usr/sbin:/usr/bin
 export PATH
+. /opt/share/invnet/invnet-lib.sh
 RUN=/opt/var/run/invnet; META=/opt/etc/openvpn/profile-meta; LOGD=/opt/var/log
 R=/tmp/invnet-report.$$; trap 'rm -f "$R"' EXIT; : > "$R"
 chk() { printf '%s|%s|%s|%s\n' "$1" "$2" "$3" "$4" >> "$R"; }
@@ -44,8 +45,8 @@ for m in "$META"/*.json; do
   [ -f "$m" ] || continue
   [ "$(jq -r '.enabled // false' "$m" 2>/dev/null)" = true ] || continue
   p=$(basename "$m" .json); N=$((N + 1))
-  PID=$(cat "$RUN/$p.pid" 2>/dev/null); S=$(cat "$RUN/$p.slot" 2>/dev/null)
-  if [ -z "$PID" ] || ! kill -0 "$PID" 2>/dev/null; then chk "p-$p" bad "Туннель $p не запущен" "включён, но процесса нет — смотрите журнал профиля"; continue; fi
+  S=$(cat "$RUN/$p.slot" 2>/dev/null)
+  if ! vpn_alive "$p"; then chk "p-$p" bad "Туннель $p не запущен" "включён, но процесса нет — смотрите журнал профиля"; continue; fi
   if [ -z "$S" ] || ! ip link show "tun_invnet$S" >/dev/null 2>&1; then chk "p-$p" warn "Туннель $p поднимается" "процесс есть, интерфейса ещё нет"; continue; fi
   TB=$((101 + S)); PROB=""
   ip route show table "$TB" 2>/dev/null | grep -q "default dev tun_invnet$S" || PROB="$PROB нет маршрута через туннель (таблица $TB);"
@@ -90,7 +91,6 @@ if [ "$A" != file ]; then
   exit 0
 fi
 
-. /opt/share/invnet/invnet-lib.sh
 csrf_guard
 H=$(curl -s --max-time 3 http://127.0.0.1:79/rci/show/version 2>/dev/null)
 printf "Content-Type: text/plain; charset=utf-8\r\nContent-Disposition: attachment; filename=\"invnet-report-%s.txt\"\r\n\r\n" "$(date +%Y%m%d-%H%M)"

@@ -20,7 +20,9 @@ csrf_guard
 
 if [ "$REQUEST_METHOD" = "POST" ]; then
   [ -f "$F" ] || { echo '{"error":"not found"}'; exit 0; }
-  BODY=$(head -c 200000)
+  LEN=$(printf '%s' "$CONTENT_LENGTH" | tr -cd '0-9')
+  [ "${LEN:-512001}" -le 512000 ] || { echo '{"error":"конфиг слишком большой (предел около 500 КБ)"}'; exit 0; }   # обрезать молча нельзя: конфиг остался бы без ключей
+  BODY=$(head -c 512000)
 
   NEW_NAME=$(echo "$BODY" | tr '&' '\n' | grep '^name=' | head -1 | sed 's/^name=//')
   CONTENT=$(echo "$BODY" | tr '&' '\n' | grep '^content=' | head -1 | sed 's/^content=//')
@@ -37,27 +39,30 @@ if [ "$REQUEST_METHOD" = "POST" ]; then
     if [ -n "$NEW_NAME" ] && [ "$NEW_NAME" != "$NAME" ] && [ -s "$DF" ]; then
       cgi_lock /opt/var/run/invnet-domains.lock || { echo '{"error":"правила доменов сейчас меняются, повторите через пару секунд"}'; exit 0; }
     fi
+    if [ -n "$NEW_NAME" ] && [ "$NEW_NAME" != "$NAME" ]; then
+      cgi_lock "$META_LOCK" || { printf '{"error":"%s"}\n' "$BUSY_MSG"; exit 0; }
+    fi
   fi
 
   if [ -n "$CONTENT" ]; then
     CONTENT=$(urldecode "$CONTENT")
-    echo "$CONTENT" | grep -qE '^remote ' || { echo '{"error":"no remote line"}'; exit 0; }
-    echo "$CONTENT" | sed '/^block-outside-dns/d' > "$F"
-    chmod 600 "$F"
+    printf '%s\n' "$CONTENT" | grep -qE '^remote ' || { echo '{"error":"no remote line"}'; exit 0; }
+    save_ovpn "$F" || { echo '{"error":"не удалось записать конфиг, проверьте место на накопителе"}'; exit 0; }
   fi
 
   RUN=/opt/var/run/invnet
   OLD_NAME="$NAME"
   if [ -n "$NEW_NAME" ] && [ "$NEW_NAME" != "$NAME" ]; then
       mv "$F" "$DIR/${NEW_NAME}.ovpn"
-      [ -f "$META" ] && mv "$META" "/opt/etc/openvpn/profile-meta/${NEW_NAME}.json"
       # Runtime-файлы переименовываем ВМЕСТЕ с профилем. Без этого PIDF ниже указывал на
       # несуществующий файл: работающий openvpn не перезапускался, а watchdog видел мету
       # нового имени без pid, считал процесс мёртвым и поднимал ВТОРОЙ openvpn на новом слоте —
       # два процесса, два tun, два MASQUERADE, причём старый с конфигом, которого уже нет.
-      for _e in pid slot; do
+      for _e in slot pid; do
         [ -f "$RUN/${OLD_NAME}.${_e}" ] && mv "$RUN/${OLD_NAME}.${_e}" "$RUN/${NEW_NAME}.${_e}"
       done
+      # мету последней: по ней сторож решает, что туннель нового имени должен работать
+      [ -f "$META" ] && mv "$META" "/opt/etc/openvpn/profile-meta/${NEW_NAME}.json"
       [ -f "/opt/var/log/invnet-${OLD_NAME}.log" ] &&
         mv "/opt/var/log/invnet-${OLD_NAME}.log" "/opt/var/log/invnet-${NEW_NAME}.log"
       [ -f "/opt/var/lib/invnet/q-${OLD_NAME}.log" ] &&
@@ -65,8 +70,8 @@ if [ "$REQUEST_METHOD" = "POST" ]; then
       if [ -s "$DF" ]; then
         jq --arg o "p:$OLD_NAME" --arg n "p:$NEW_NAME" 'map(if .target == $o then .target = $n else . end)' "$DF" > "$DF.tmp" 2>/dev/null \
           && jq -e 'type == "array"' "$DF.tmp" >/dev/null 2>&1 && mv "$DF.tmp" "$DF" || rm -f "$DF.tmp"
-        cgi_unlock
       fi
+      cgi_unlock
       # active-profile rename
       ACTIVE=$(cat /opt/etc/openvpn/active-profile 2>/dev/null | tr -d '[:space:]')
       [ "$ACTIVE" = "$NAME" ] && echo "$NEW_NAME" > /opt/etc/openvpn/active-profile
@@ -76,8 +81,7 @@ if [ "$REQUEST_METHOD" = "POST" ]; then
   fi
 
   # Если профиль запущен — рестартуем (multi-profile path)
-  PIDF="/opt/var/run/invnet/${NAME}.pid"
-  if [ -f "$PIDF" ] && kill -0 "$(cat "$PIDF")" 2>/dev/null; then
+  if vpn_alive "$NAME"; then
     ( /opt/sbin/invnetctl stop-one "$NAME" >/dev/null 2>&1
       /opt/sbin/invnetctl start-one "$NAME" >/dev/null 2>&1
       /opt/sbin/invnetctl apply      >/dev/null 2>&1 ) &
@@ -92,7 +96,6 @@ fi
 
 # GET
 [ -f "$F" ] || { echo '{"error":"not found"}'; exit 0; }
-CONTENT=$(cat "$F")
 DEV_COUNT=0
 MODE=devices
 WAN=""
@@ -103,11 +106,11 @@ if [ -f "$META" ]; then
 fi
 REMOTE=$(grep -E '^remote ' "$F" 2>/dev/null | head -1 | awk '{print $2}')
 
-jq -n \
+# конфиг — через stdin: аргумент команды не бывает длиннее 128 КБ
+jq -Rs \
   --arg name "$NAME" \
-  --arg content "$CONTENT" \
   --arg remote "$REMOTE" \
   --arg mode "$MODE" \
   --arg wan "$WAN" \
   --argjson devCount "${DEV_COUNT:-0}" \
-  '{name: $name, content: $content, remote: $remote, mode: $mode, wan: $wan, devices_count: $devCount}'
+  '{name: $name, content: rtrimstr("\n"), remote: $remote, mode: $mode, wan: $wan, devices_count: $devCount}' < "$F"

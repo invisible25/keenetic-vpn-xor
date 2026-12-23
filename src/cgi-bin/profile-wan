@@ -12,6 +12,7 @@ if [ "$REQUEST_METHOD" = "POST" ]; then
   BODY=$(head -c 64)
   WAN=$(echo "$BODY" | sed 's/^wan=//' | tr -cd 'A-Za-z0-9._-')
   mkdir -p /opt/etc/openvpn/profile-meta
+  cgi_lock "$META_LOCK" || { echo "$BUSY_MSG"; exit 0; }
   TMP="${META}.tmp.$$"
   if [ -f "$META" ] && jq -e . "$META" >/dev/null 2>&1; then
     jq --arg wan "$WAN" '.wan = $wan' "$META" > "$TMP"

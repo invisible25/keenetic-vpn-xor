@@ -23,14 +23,13 @@ echo "[+] Упаковываю файлы приложения..."
   /opt/etc/openvpn/invnet-fw.sh \
   /opt/etc/ndm/netfilter.d/50-invnet.sh \
   /opt/sbin/invnetctl \
+  /opt/sbin/invnet-webacl \
   /opt/share/invnet/invnet-lib.sh \
   /opt/share/invnet/index.html \
   /opt/share/invnet/logo.svg \
   /opt/share/invnet/logo-mark.svg \
   /opt/share/invnet/fonts \
-  /opt/share/invnet/cgi-bin \
-
-  2>/dev/null
+  /opt/share/invnet/cgi-bin
 
 # ipk — все арх-варианты xor-openvpn (мультиарх: aarch64/mipsel/mips)
 if ls /opt/share/invnet/ipk/*.ipk >/dev/null 2>&1; then

@@ -54,12 +54,14 @@ case "$REQUEST_METHOD:$A" in
     LEN=$(printf '%s' "$CONTENT_LENGTH" | tr -cd '0-9')
     [ -n "$LEN" ] && [ "$LEN" -gt 0 ] || fail "пустой файл"
     [ "$LEN" -le 2097152 ] || fail "архив больше 2 МБ — это не похоже на настройки invnet"
-    T=/tmp/invnet-import.$$; X="$T.d"; trap 'rm -rf "$T" "$X"' EXIT
+    T=/tmp/invnet-import.$$; X="$T.d"; CGI_TMP="$T $X"; trap 'rm -rf $CGI_TMP' EXIT
     head -c "$LEN" > "$T"
     LIST=$(tar -tzf "$T" 2>/dev/null) || fail "это не архив .tar.gz"
     # только известные пути: никаких ../, абсолютных путей и посторонних файлов
     BAD=$(printf '%s\n' "$LIST" | sed 's#^\./##' | grep -vE '^(profiles/?|profile-meta/?|profiles/[A-Za-z0-9._-]+\.ovpn|profile-meta/[A-Za-z0-9._-]+\.json|invnet-[a-z0-9-]+\.conf)$' | grep -v '^$' | head -3)
     [ -z "$BAD" ] || fail "в архиве посторонние файлы: $(echo $BAD | tr -cd 'A-Za-z0-9._/ -')"
+    # только файлы и каталоги: ссылка с дозволенным именем вытащила бы в профиль любой файл роутера
+    tar -tvzf "$T" 2>/dev/null | grep -qE '^[^d-]| -> | link to ' && fail "в архиве есть ссылки — это не копия настроек invnet"
     mkdir -p "$X" && tar -xzf "$T" -C "$X" 2>/dev/null || fail "архив не распаковался"
     for m in "$X"/profile-meta/*.json; do
       [ -f "$m" ] || continue
@@ -70,12 +72,20 @@ case "$REQUEST_METHOD:$A" in
           and ([.[] | select(.enabled != false) | [.target, .down]] | unique | length) <= 15' "$X/invnet-domains.conf" >/dev/null 2>&1 \
         || fail "в архиве неверный список сервисов и доменов"
     fi
+    for f in invnet-routes.conf invnet-wan-policy.conf; do
+      [ -s "$X/$f" ] || continue
+      jq -e 'type=="array" and all(.[]; type=="object")' "$X/$f" >/dev/null 2>&1 || fail "в архиве повреждён файл $f"
+    done
     N=$(ls "$X"/profiles/*.ovpn 2>/dev/null | wc -l)
-    /opt/sbin/invnetctl snapshot before-import >/dev/null 2>&1
+    cgi_lock /opt/var/run/invnet-domains.lock && cgi_lock /opt/var/run/invnet-routes.lock \
+      && cgi_lock "$WANPOL_LOCK" && cgi_lock "$META_LOCK" || fail "$BUSY_MSG"
+    /opt/sbin/invnetctl snapshot before-import >/dev/null 2>&1 \
+      || fail "не удалось сохранить снимок текущих настроек, поэтому ничего не менял. Проверьте место на накопителе"
     mkdir -p "$DIR/profiles" "$DIR/profile-meta"
     for f in "$X"/profiles/*.ovpn; do [ -f "$f" ] && cp "$f" "$DIR/profiles/" && chmod 600 "$DIR/profiles/$(basename "$f")"; done
     for f in "$X"/profile-meta/*.json; do [ -f "$f" ] && cp "$f" "$DIR/profile-meta/"; done
     for f in "$X"/invnet-*.conf; do [ -f "$f" ] && cp "$f" "$DIR/"; done
+    cgi_unlock
     ( trap '' HUP TERM; /opt/sbin/invnetctl reconcile; /opt/sbin/invnetctl apply ) </dev/null >/dev/null 2>&1 &
     json; printf '{"ok":true,"profiles":%d}\n' "$N"
     ;;

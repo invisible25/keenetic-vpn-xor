@@ -10,7 +10,7 @@
 
 set -e
 
-INVNET_VERSION=1.9.1   # значки сервисов; обновление из панели не зависит от чужих репозиториев opkg
+INVNET_VERSION=1.9.2   # исправления по итогам полной проверки кода
 
 # === Цвета для красоты ===
 info()  { printf "\033[1;36m[i]\033[0m %s\n" "$1"; }
@@ -324,3 +324,4 @@ echo "  /opt/etc/init.d/S40invnet-pingcheck status  # watchdog переподк�
   /opt/etc/init.d/S41invnet-sched status      # планировщик"
 echo "  tail -f /opt/var/log/invnet-<профиль>.log   # лог openvpn нужного профиля"
 [ "$HEALTH_OK" = no ] && warn "Часть служб не поднялась — см. подсказки выше."
+exit 0   # иначе код последней проверки («сбоев нет») возвращался как ошибка установки

@@ -7,10 +7,10 @@ csrf_guard
 NAME=$(echo "$QUERY_STRING" | sed -n 's/.*name=\([^&]*\).*/\1/p' | tr -cd 'A-Za-z0-9._-')
 [ -z "$NAME" ] && { echo "нужен ?name="; exit 1; }
 # Блокируем удаление запущенного профиля (multi-profile: проверяем pid-файл)
-PIDF="/opt/var/run/invnet/${NAME}.pid"
-if [ -f "$PIDF" ] && kill -0 "$(cat "$PIDF")" 2>/dev/null; then
+if vpn_alive "$NAME"; then
   echo "нельзя удалить запущенный профиль: сначала выключи тумблер"; exit 1
 fi
+cgi_lock "$META_LOCK" || { echo "$BUSY_MSG"; exit 0; }
 rm -f /opt/etc/openvpn/profiles/${NAME}.ovpn /opt/etc/openvpn/profile-meta/${NAME}.json
 # Хвосты тоже: осиротевший .slot продолжал занимать один из 8 слотов в alloc_slot до
 # ближайшего reconcile, а q-<name>.log ещё сутки держал удалённый профиль в «Качестве каналов».

@@ -13,7 +13,7 @@ mkdir -p /opt/etc/openvpn/profile-meta
 if [ "$REQUEST_METHOD" = "POST" ]; then
   csrf_guard
   BODY=$(head -c 8192)
-  TMP=$(mktemp)
+  TMP=$(mktemp); CGI_TMP=$TMP
   trap 'rm -f "$TMP"' EXIT
   # строгая валидация IPv4 (якоря ^$) — мусор не попадёт в meta/правила
   echo "$BODY" | tr '&' '\n' | while read -r line; do
@@ -22,6 +22,7 @@ if [ "$REQUEST_METHOD" = "POST" ]; then
   done
   DEVICES_JSON=$(awk 'BEGIN{printf "["} {if(NR>1)printf ","; printf "\"%s\"", $0} END{printf "]"}' "$TMP")
   rm -f "$TMP"
+  cgi_lock "$WANPOL_LOCK" && cgi_lock "$META_LOCK" || { echo "$BUSY_MSG"; exit 0; }
   OLD=$([ -f "$META" ] && cat "$META" || echo '{}')
   echo "$OLD" | jq --argjson d "$DEVICES_JSON" '. + {devices: $d}' > "$META.tmp" 2>/dev/null \
   && jq -e '.' "$META.tmp" >/dev/null 2>&1 && mv "$META.tmp" "$META" || rm -f "$META.tmp"
@@ -33,6 +34,7 @@ if [ "$REQUEST_METHOD" = "POST" ]; then
     jq --argjson rm "$DEVICES_JSON" 'map(.devices = ((.devices // []) - $rm))' "$WANPOL" > "$WANPOL.tmp" 2>/dev/null \
       && jq -e '.' "$WANPOL.tmp" >/dev/null 2>&1 && mv "$WANPOL.tmp" "$WANPOL" || rm -f "$WANPOL.tmp"
   fi
+  cgi_unlock
   ( /opt/sbin/invnetctl apply >/dev/null 2>&1 & )
   echo "Сохранено для $PROFILE: $(echo "$DEVICES_JSON" | jq 'length') устройств"
 else

@@ -59,21 +59,45 @@ csrf_guard() {
 # Не дождались живого владельца — возвращаем 1, правку НЕ пишем: иначе два быстрых щелчка правили бы
 # конфиг одновременно. Лок умершего процесса (ребут посреди записи, CGI убит сигналом) снимаем:
 # /opt/var/run переживает перезагрузку, и правка отвечала бы «занято» вечно.
+# Локов можно взять несколько; порядок у всех один, иначе два запроса ждали бы друг друга:
+# domains → routes → wanpol → meta. Временные файлы запроса — в CGI_TMP, их снимет тот же trap.
+CGI_LOCKS=""; CGI_TMP=""
+META_LOCK=/opt/var/run/invnet-meta.lock       # любая правка profile-meta/*.json: чтение и запись под ним
+WANPOL_LOCK=/opt/var/run/invnet-wanpol.lock
+BUSY_MSG='Настройки сейчас меняются, повторите через пару секунд'
 cgi_lock() {
   _i=0
   while ! mkdir "$1" 2>/dev/null; do
     _i=$((_i+1)); [ "$_i" -ge 50 ] && return 1
     _h=$(cat "$1/pid" 2>/dev/null)
-    if [ -n "$_h" ] && ! grep -qa "cgi-bin/" "/proc/$_h/cmdline" 2>/dev/null; then rm -rf "$1"; continue; fi
+    if [ -n "$_h" ] && ! grep -qaE "cgi-bin/|invnetctl" "/proc/$_h/cmdline" 2>/dev/null; then rm -rf "$1"; continue; fi
     if [ -z "$_h" ] && [ "$_i" -eq 20 ]; then rm -rf "$1"; continue; fi
     sleep 0.1 2>/dev/null || sleep 1
   done
-  LOCK=$1
-  echo $$ > "$LOCK/pid"
-  trap 'rm -rf "$LOCK"' EXIT
+  CGI_LOCKS="$CGI_LOCKS $1"
+  echo $$ > "$1/pid"
+  trap 'rm -rf $CGI_LOCKS $CGI_TMP' EXIT
   trap 'exit 1' TERM HUP INT
 }
-cgi_unlock() { rm -rf "$LOCK"; trap - EXIT TERM HUP INT; }
+# снимает все локи запроса; CGI_TMP остаётся за trap EXIT
+cgi_unlock() { rm -rf $CGI_LOCKS; CGI_LOCKS=""; trap - TERM HUP INT; }
+
+# Жив ли туннель профиля. Одного kill -0 мало: pid-файл переживает перезагрузку, и номер мог достаться
+# чужой программе или соседнему туннелю. Сверяем интерфейс из командной строки со слотом профиля:
+# имя профиля не годится, при переименовании процесс продолжает работать со старым.
+vpn_alive() {
+  _vp=$(cat "/opt/var/run/invnet/$1.pid" 2>/dev/null); [ -n "$_vp" ] || return 1
+  _vs=$(cat "/opt/var/run/invnet/$1.slot" 2>/dev/null); [ -n "$_vs" ] || return 1
+  tr '\0' '\n' 2>/dev/null < "/proc/$_vp/cmdline" | grep -qx "tun_invnet$_vs"
+}
+
+# Записать конфиг из $CONTENT в файл $1. Через временный: при нехватке места прежний должен уцелеть.
+save_ovpn() {
+  CONTENT=$(printf '%s\n' "$CONTENT" | sed '/^block-outside-dns/d')
+  ( umask 077; printf '%s\n' "$CONTENT" > "$1.tmp" ) 2>/dev/null \
+    && [ "$(wc -c < "$1.tmp")" -eq "$(printf '%s\n' "$CONTENT" | wc -c)" ] && mv "$1.tmp" "$1" && return 0
+  rm -f "$1.tmp"; return 1
+}
 
 # Проверка правил «Сервисы и домены» (jq-функции). Значения попадают в команды прошивки и в ip rule,
 # а файл правил может прийти из чужой резервной копии, поэтому проверяют все: CGI domains до записи,

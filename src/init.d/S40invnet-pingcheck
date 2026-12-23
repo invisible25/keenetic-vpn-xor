@@ -13,6 +13,8 @@ QDIR=/opt/var/lib/invnet          # сэмплы качества канала: 
 QMAX=2880                         # хранить сутки при тике 30с (2880×30с = 24ч)
 QCONF=/opt/etc/openvpn/invnet-qping.conf   # цель пинга (по умолчанию 1.1.1.1)
 
+. /opt/share/invnet/invnet-lib.sh   # vpn_alive
+
 rotate_if_big() {  # rotate_if_big <file> [max_bytes] [keep_bytes]
   f="$1"; max="${2:-1048576}"; keep="${3:-262144}"
   [ -f "$f" ] || return 0
@@ -49,8 +51,7 @@ sample_quality() {
   for slotf in "$RUN"/*.slot; do
     [ -f "$slotf" ] || continue
     pr=$(basename "$slotf" .slot)
-    PID=$(cat "$RUN/$pr.pid" 2>/dev/null)
-    { [ -n "$PID" ] && kill -0 "$PID" 2>/dev/null; } || continue     # только живые
+    vpn_alive "$pr" || continue     # только живые
     dev="tun_invnet$(cat "$slotf" 2>/dev/null)"
     ip link show "$dev" >/dev/null 2>&1 || continue
     out=$(ping -c 3 -W 2 -I "$dev" "$target" 2>/dev/null)
@@ -83,8 +84,7 @@ watchdog_loop() {
       pr=$(basename "$meta" .json)
       [ -f "$PROFILES/$pr.ovpn" ] || continue
       [ "$(jq -r '.enabled // false' "$meta" 2>/dev/null)" = "true" ] || continue
-      PID=$(cat "$RUN/$pr.pid" 2>/dev/null)
-      if ! { [ -n "$PID" ] && kill -0 "$PID" 2>/dev/null; }; then
+      if ! vpn_alive "$pr"; then
         echo "[$(date '+%F %T')] [$pr] процесс мёртв — перезапуск" >> "$LOG"
         "$MGR" start-one "$pr" >> "$LOG" 2>&1
         sleep 2

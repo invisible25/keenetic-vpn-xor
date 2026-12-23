@@ -25,9 +25,11 @@ if [ "$REQUEST_METHOD" = "POST" ]; then
       | select(.dow | length > 0) ]
   }' 2>/dev/null)
   [ -z "$CLEAN" ] && { echo '{"error":"bad json"}'; exit 0; }
+  cgi_lock "$META_LOCK" || { printf '{"error":"%s"}\n' "$BUSY_MSG"; exit 0; }
   OLD=$([ -f "$META" ] && cat "$META" || echo '{}')
   echo "$OLD" | jq --argjson s "$CLEAN" '. + {schedule: $s}' > "$META.tmp" 2>/dev/null \
   && jq -e '.' "$META.tmp" >/dev/null 2>&1 && mv "$META.tmp" "$META" || rm -f "$META.tmp"
+  cgi_unlock          # schedule-sync берёт этот же лок
   ( /opt/sbin/invnetctl schedule-sync "$PROFILE" >/dev/null 2>&1 & )
   echo "$CLEAN"
 else

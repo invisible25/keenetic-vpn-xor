@@ -16,7 +16,7 @@ PATH=/opt/bin:/opt/sbin:/sbin:/bin:/usr/sbin:/usr/bin
 export PATH
 printf "Content-Type: application/json; charset=utf-8\r\n\r\n"
 RUN=/opt/var/run/invnet
-ST=$RUN/update.state; AV=$RUN/update.avail; LOG=/opt/var/log/invnet-update.log
+ST=$RUN/update.state; AV=$RUN/update.avail; LOG=/opt/var/log/invnet-update.log; PF=$RUN/update.pid
 mkdir -p "$RUN"
 A=$(printf '%s' "$QUERY_STRING" | tr '&' '\n' | sed -n 's/^a=//p' | head -1 | tr -cd 'a-z')
 
@@ -61,7 +61,26 @@ opkg_lim() {
   wait "$P"
 }
 
-state() { cat "$ST" 2>/dev/null || echo idle; }
+# Файл состояния переживает перезагрузку: пропало питание посреди установки — и панель вечно писала бы
+# «устанавливаю» с заблокированной кнопкой. Верим «идёт» только при живом исполнителе (или его opkg).
+worker_alive() {
+  _w=$(cat "$PF" 2>/dev/null)
+  [ -n "$_w" ] && grep -qa 'cgi-bin/update' "/proc/$_w/cmdline" 2>/dev/null && return 0
+  ps | grep -q '[o]pkg-invnet-only'
+}
+state() {
+  _s=$(cat "$ST" 2>/dev/null || echo idle)
+  case "$_s" in checking|upgrading)
+    if ! worker_alive; then
+      _s=$(cat "$ST" 2>/dev/null)          # мог закончить, пока мы проверяли: итог он пишет до выхода
+      case "$_s" in checking|upgrading)
+        echo "Прервано: роутер перезагрузился или процесс был остановлен. Запустите ещё раз." >> "$LOG"
+        _s=error; echo error > "$ST" ;;
+      esac
+    fi ;;
+  esac
+  echo "$_s"
+}
 busy() { case "$(state)" in checking|upgrading) return 0 ;; esac; return 1; }
 
 if [ "$REQUEST_METHOD" != "POST" ]; then
@@ -81,7 +100,7 @@ busy && { echo '{"error":"уже идёт проверка или установ
 
 case "$A" in
   check)
-    echo checking > "$ST"
+    echo $$ > "$PF"; echo checking > "$ST"   # пока фон не запущен, исполнитель — мы сами
     ( trap '' HUP TERM
       mkconf
       if { echo "== $(date '+%F %T') проверка обновлений"; opkg_lim update; } > "$LOG" 2>&1 \
@@ -89,10 +108,11 @@ case "$A" in
       else echo error > "$ST"; fi
       grep -qiE 'failed to download|wget returned' "$LOG" && echo error > "$ST"
     ) </dev/null >/dev/null 2>&1 &
+    echo $! > "$PF"
     echo '{"ok":true}'
     ;;
   upgrade)
-    echo upgrading > "$ST"
+    echo $$ > "$PF"; echo upgrading > "$ST"
     ( trap '' HUP TERM
       mkconf
       { echo "== $(date '+%F %T') обновление"
@@ -101,6 +121,7 @@ case "$A" in
         && { opkg -f "$OC" list-upgradable > "$AV" 2>/dev/null; echo idle > "$ST"; } \
         || echo error > "$ST"
     ) </dev/null >/dev/null 2>&1 &
+    echo $! > "$PF"
     echo '{"ok":true}'
     ;;
   *) echo '{"error":"неизвестное действие"}' ;;

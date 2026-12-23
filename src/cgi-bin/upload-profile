@@ -7,6 +7,8 @@ if [ "$REQUEST_METHOD" != "POST" ]; then
   echo "POST only"; exit 0
 fi
 
+LEN=$(printf '%s' "$CONTENT_LENGTH" | tr -cd '0-9')
+[ "${LEN:-512001}" -le 512000 ] || { echo 'конфиг слишком большой (предел около 500 КБ)'; exit 0; }   # обрезать молча нельзя: конфиг остался бы без ключей
 BODY=$(head -c 512000)   # запас для .ovpn с inline <ca>/<cert>/<key>/<tls-crypt>
 DIR=/opt/etc/openvpn/profiles
 mkdir -p "$DIR"
@@ -23,9 +25,8 @@ NAME=$(urldecode "$NAME" | tr -cd 'A-Za-z0-9._-' | head -c 32)
 CONTENT=$(urldecode "$CONTENT")
 [ -z "$CONTENT" ] && { echo "конфиг пустой"; exit 1; }
 
-echo "$CONTENT" | grep -qE '^(client|tls-client)' || { echo "не похоже на client-config (нет 'client')"; exit 1; }
-echo "$CONTENT" | grep -qE '^remote ' || { echo "нет директивы 'remote'"; exit 1; }
+printf '%s\n' "$CONTENT" | grep -qE '^(client|tls-client)' || { echo "не похоже на client-config (нет 'client')"; exit 1; }
+printf '%s\n' "$CONTENT" | grep -qE '^remote ' || { echo "нет директивы 'remote'"; exit 1; }
 
-echo "$CONTENT" | sed '/^block-outside-dns/d' > "$DIR/${NAME}.ovpn"
-chmod 600 "$DIR/${NAME}.ovpn"
+save_ovpn "$DIR/${NAME}.ovpn" || { echo "не удалось записать конфиг, проверьте место на накопителе"; exit 0; }
 echo "Сохранён профиль: ${NAME} ($(wc -l < $DIR/${NAME}.ovpn) строк)"
