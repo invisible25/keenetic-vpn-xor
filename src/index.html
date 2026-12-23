@@ -496,8 +496,9 @@ a.nitem:hover{background:var(--glass-strong);color:var(--ink)}
    HTML-раскладка — текст не клипается, обрезается ellipsis'ом */
 .topo{margin-top:18px;padding-top:16px;border-top:1px solid var(--hairline);
   display:flex;flex-direction:column;gap:12px}
-.topo-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(88px,132px) minmax(0,1.25fr);
-  align-items:center;gap:6px;cursor:pointer}
+.topo-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(112px,160px) minmax(0,1.25fr);
+  align-items:center;gap:10px 12px;cursor:pointer}
+.topo-row + .topo-row{border-top:1px solid var(--hairline);padding-top:12px}
 .topo-row .tgl{margin-left:auto}
 .tn{display:flex;align-items:center;gap:10px;min-width:0}
 .tn-ic{flex:none;display:grid;place-items:center;color:var(--muted)}
@@ -514,7 +515,7 @@ a.nitem:hover{background:var(--glass-strong);color:var(--ink)}
 .tn-check{background:none;border:none;color:var(--accent);font:600 var(--t-xs) var(--f-text);
   cursor:pointer;padding:0;text-decoration:underline;text-underline-offset:2px}
 .topo-wire{position:relative;display:flex;flex-direction:column;align-items:center;gap:5px}
-.tw-tag{font:600 .75rem var(--f-text);padding:1px 7px;border-radius:6px;border:1px solid}
+.tw-tag{font:600 .75rem var(--f-text);padding:1px 7px;border-radius:6px;border:1px solid;white-space:nowrap}
 .tw-tag.xor{color:var(--accent-2);border-color:color-mix(in srgb,var(--accent-2) 45%,transparent)}
 .tw-tag.vpn{color:var(--info);border-color:color-mix(in srgb,var(--info) 45%,transparent)}
 /* ЖИВОЙ ПОТОК. Вместо одного декоративного пунктира — две встречные полосы:
@@ -541,12 +542,16 @@ a.nitem:hover{background:var(--glass-strong);color:var(--ink)}
 .tw-lane.down::before{animation-name:flow-back}
 @keyframes flow-fwd{to{transform:translateX(14px)}}
 @keyframes flow-back{to{transform:translateX(-14px)}}
-/* Цифры рядом с полосами. Без них движение — единственный носитель величины: оно пропадает
-   при prefers-reduced-motion, не проходит 3:1 как графический объект и кодирует смысл цветом.
-   С цифрами полосы становятся усилением показания, а не самим показанием. */
-.tw-rate{display:flex;flex-direction:column;align-items:center;gap:1px;
-  font:600 var(--t-xs) var(--f-text);line-height:1.3;white-space:nowrap}
+/* Показания туннеля — своей строкой на всю ширину: цифры, мини-график и пик. Под полосами
+   им было тесно, а одна только анимация величину не передаёт (и пропадает при reduced-motion). */
+.tw-stat{grid-column:1/-1;display:flex;align-items:center;gap:14px;min-width:0}
+.tw-rate{flex:none;width:7.2em;display:flex;flex-direction:column;gap:1px;
+  font:600 var(--t-xs) var(--f-text);line-height:1.35;white-space:nowrap}
+.tw-rate b{font-weight:600}
 .tw-rate .rrx{color:var(--rx)} .tw-rate .rtx{color:var(--tx)}
+.tw-spark{flex:1;min-width:0;height:34px;display:block;overflow:visible}
+.tw-peak{flex:none;min-width:6.4em;text-align:right;font:500 var(--t-xs) var(--f-text);line-height:1.35;color:var(--muted);white-space:nowrap}
+.tw-peak b{display:block;font-weight:500;color:var(--ink2)}
 /* панель потеряла связь с роутером — замораживаем поток, иначе самый заметный элемент
    экрана продолжает показывать трафик по протухшим данным */
 body.stale .tw-lane::before{animation-play-state:paused!important;opacity:.35}
@@ -558,10 +563,11 @@ body.stale .tw-lane::before{animation-play-state:paused!important;opacity:.35}
    Перестраиваем в стопку: источник, полоса потока во всю ширину, выход. */
 @media(max-width:560px){
   .topo-row{grid-template-columns:1fr;gap:8px}
-  .topo-wire{flex-direction:row;align-items:center;gap:10px;
-    padding:2px 0 2px 46px}                    /* отступ = иконка 30 + гэп 10, полоса под текстом */
+  .topo-wire,.tw-stat{padding:2px 0 2px 40px}
+  .topo-wire{flex-direction:row;align-items:center;gap:10px}                    /* отступ = иконка 30 + гэп 10, полоса под текстом */
   .tw-flow{flex:1;min-width:0}
-  .tw-rate{flex-direction:row;gap:8px}
+  .tw-stat{gap:10px}
+  .tw-peak{display:none}
   .tn-ic{width:30px;height:30px} .tn-ic svg{width:15px;height:15px}
   .tn-tx b{font-size:var(--t-sm)}
 }
@@ -571,6 +577,7 @@ body.stale .tw-lane::before{animation-play-state:paused!important;opacity:.35}
 .tiles .skel{min-height:44px;margin-top:12px}
 .tile{display:flex;align-items:center;gap:12px;padding:11px 0;border-top:1px solid var(--hairline);cursor:pointer}
 .topo[hidden] + .tiles .tile:first-child{margin-top:12px}
+.topo:not([hidden]) + .tiles{margin-top:12px}
 .tile .tname{font-weight:600;font-size:var(--t-md);flex:none;max-width:40%;
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .xchip{font:600 .75rem var(--f-text);color:var(--accent-2);
@@ -594,12 +601,14 @@ body.stale .tw-lane::before{animation-play-state:paused!important;opacity:.35}
 .rate.rx b{color:var(--rx)} .rate.tx b{color:var(--tx)}
 .totals{display:flex;gap:16px;margin-top:10px;font:500 var(--t-xs) var(--f-text);color:var(--muted);flex-wrap:wrap}
 .totals b{color:var(--ink2);font-weight:500}
-#chart-wrap{position:relative;margin-top:6px;flex:1;min-height:150px;display:flex}
-#chart-wrap svg{width:100%;display:block;align-self:stretch;height:auto}
-#chart-max{position:absolute;top:2px;right:6px;font:500 .75rem var(--f-text);color:var(--muted)}
+#chart-wrap{position:relative;margin-top:6px;flex:1;min-height:190px;touch-action:pan-y}
+#chart-wrap svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+#traffic-chart text{font:500 11px var(--f-text);fill:var(--muted)}
+#traffic-chart .grid{stroke:var(--hairline);stroke-width:1;shape-rendering:crispEdges}
+#chart-tuns{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
 #chart-tip{position:absolute;pointer-events:none;display:none;padding:6px 9px;border-radius:8px;
-  background:var(--float);border:1px solid var(--hairline);font:500 .75rem var(--f-text);white-space:nowrap;z-index:5;
-  transform:translate(-50%,-115%)}
+  background:var(--float);border:1px solid var(--hairline);font:500 .75rem var(--f-text);white-space:nowrap;z-index:5;line-height:1.5}
+#chart-tip .rrx{color:var(--rx)} #chart-tip .rtx{color:var(--tx)}
 #chart-empty{position:absolute;inset:0;display:none;place-items:center;color:var(--muted);
   font-size:var(--t-sm);text-align:center}
 #chart-empty.show{display:grid}
@@ -1113,7 +1122,7 @@ textarea.input{font-family:var(--f-mono);font-size:.8125rem;min-height:150px;res
         <h2 id="big-status"><span class="spinner"></span> загрузка…</h2>
         <div class="sub" id="active-profile">&nbsp;</div>
         <div class="badges">
-          <span class="badge" id="xor-badge" hidden><svg><use href="#ic-xor"/></svg>XOR-обфускация активна</span>
+          <span class="badge" id="xor-badge" hidden><svg><use href="#ic-xor"/></svg><span id="xor-badge-text"></span></span>
           <span class="badge" id="wd-badge" hidden><svg><use href="#ic-watchdog"/></svg><span id="wd-badge-text">watchdog</span></span>
         </div>
         <div class="topo" id="topo" hidden></div>
@@ -1129,19 +1138,20 @@ textarea.input{font-family:var(--f-mono);font-size:.8125rem;min-height:150px;res
         <!-- график трафика -->
         <div class="card glass">
           <h3>Трафик туннелей</h3>
+          <div id="chart-tuns" role="group" aria-label="Туннель на графике" hidden></div>
           <div class="rates">
             <div class="rate rx"><b id="rx-rate">0 Б/с</b><span>↓ приём</span></div>
             <div class="rate tx"><b id="tx-rate">0 Б/с</b><span>↑ отдача</span></div>
           </div>
           <div id="chart-wrap">
-            <svg id="traffic-chart" viewBox="0 0 600 150" preserveAspectRatio="none" aria-label="График скорости за последние 10 минут"></svg>
-            <span id="chart-max"></span>
+            <svg id="traffic-chart" role="img" aria-label="График скорости за последние 10 минут"></svg>
             <div id="chart-tip"></div>
             <div id="chart-empty" class="show">собираю данные…</div>
           </div>
           <div class="totals">
             <span>получено <b id="rx">—</b></span>
             <span>отправлено <b id="tx">—</b></span>
+            <span>пик <b id="peak">—</b></span>
             <span>аптайм <b id="up">—</b></span>
           </div>
         </div>
@@ -1284,7 +1294,7 @@ textarea.input{font-family:var(--f-mono);font-size:.8125rem;min-height:150px;res
       <div class="vhead"><h2>Диагностика</h2></div>
       <div class="card glass" data-sub="check" data-sub-label="Проверка" style="margin-bottom:14px">
         <h3>Проверка роутера <span class="qsub" id="rep-when"></span></h3>
-        <div id="rep-list"><p class="hint">Службы, место на диске, время, OpenVPN с XOR, интернет, DNS и каждый включённый туннель. Отчёт можно скачать и переслать в поддержку — ключей и паролей в нём нет.</p></div>
+        <div id="rep-list"><p class="hint">Службы, место на диске, время, OpenVPN, интернет, DNS и каждый включённый туннель. Отчёт можно скачать и переслать в поддержку — ключей и паролей в нём нет.</p></div>
         <div class="mfoot"><a class="btn" id="rep-file" href="cgi-bin/report?a=file" download><svg><use href="#ic-import"/></svg>Скачать отчёт</a>
           <span class="grow"></span><button class="btn primary" id="rep-run"><svg><use href="#ic-check"/></svg>Запустить все проверки</button></div>
       </div>
@@ -1517,10 +1527,7 @@ function fmtBytes(b){ b=+b||0;
   if(b>=1048576)    return (b/1048576).toFixed(1)+' МБ';
   if(b>=1024)       return (b/1024).toFixed(0)+' КБ';
   return b+' Б'; }
-function fmtRate(bps){ bps=+bps||0;
-  if(bps>=1048576) return (bps/1048576).toFixed(1)+' МБ/с';
-  if(bps>=1024)    return (bps/1024).toFixed(0)+' КБ/с';
-  return bps.toFixed(0)+' Б/с'; }
+function fmtRate(v){ return fmtBytes(Math.round(+v||0))+'/с'; }
 
 /* ════════════════════════════ DEMO-РЕЖИМ (?demo=1) ════════════════════════════ */
 /* Подмена fetch фикстурами — полное превью панели без роутера. */
@@ -1530,10 +1537,10 @@ function fmtRate(bps){ bps=+bps||0;
   const J=o=>Promise.resolve(new Response(JSON.stringify(o),{headers:{'Content-Type':'application/json'}}));
   const t0=Date.now();
   const PROFILES=[
-    {name:'Helsinki',    enabled:true, running:true, slot:2,ip:'10.8.0.6', remote:'203.0.113.24 1194',wan:'eth3',mode:'devices',devices_count:4,sched:true},
-    {name:'Oslo', enabled:true, running:true, slot:0,ip:'10.9.0.14',remote:'198.51.100.7 443',  wan:'eth2',mode:'devices',devices_count:2,sched:false},
-    {name:'Frankfurt', enabled:false,running:false,slot:'',ip:'',        remote:'192.0.2.41 1194',  wan:'',    mode:'devices',devices_count:0,sched:false},
-    {name:'Home-LAN',enabled:false,running:false,slot:'',ip:'',        remote:'203.0.113.90 1194',wan:'',    mode:'all',    devices_count:0,sched:false}
+    {name:'Helsinki',    enabled:true, running:true, slot:2,ip:'10.8.0.6', remote:'203.0.113.24 1194',wan:'eth3',mode:'devices',devices_count:4,sched:true,obf:'v2.1'},
+    {name:'Oslo', enabled:true, running:true, slot:0,ip:'10.9.0.14',remote:'198.51.100.7 443',  wan:'eth2',mode:'devices',devices_count:2,sched:false,obf:'xor'},
+    {name:'Frankfurt', enabled:false,running:false,slot:'',ip:'',        remote:'192.0.2.41 1194',  wan:'',    mode:'devices',devices_count:0,sched:false,obf:'v2.1'},
+    {name:'Home-LAN',enabled:false,running:false,slot:'',ip:'',        remote:'203.0.113.90 1194',wan:'',    mode:'all',    devices_count:0,sched:false,obf:''}
   ];
   const WANS=[
     {iface:'eth3',label:'Turkmentelecom',ndm:'ISP',        ip:'95.85.96.12', type:'ethernet',default:true, connected:true},
@@ -1576,7 +1583,7 @@ function fmtRate(bps){ bps=+bps||0;
     '2026-07-17 21:40:29 [Oslo] туннель восстановлен'
   ];
   let extraFired=false;
-  const OVPN=n=>'client\ndev tun\nproto udp\nremote '+(PROFILES.find(p=>p.name===n)||{remote:'srv 1194'}).remote+'\n'+(n==='Helsinki'?'scramble obfuscate vpnkey77\n':'')+'cipher AES-256-GCM\nverb 3\n';
+  const OVPN=n=>'client\ndev tun\nproto udp\nremote '+(PROFILES.find(p=>p.name===n)||{remote:'srv 1194'}).remote+'\n'+({'v2.1':'scramble v2.1 demo-key\n',xor:'scramble obfuscate demo-key\n'}[(PROFILES.find(p=>p.name===n)||{}).obf]||'')+'cipher AES-256-GCM\nverb 3\n';
   window.fetch=function(url,opt){
     const u=String(url), q=Object.fromEntries(new URLSearchParams(u.split('?')[1]||''));
     const ep=(u.match(/cgi-bin\/([a-z-]+)/)||[])[1]||'';
@@ -1681,7 +1688,7 @@ function fmtRate(bps){ bps=+bps||0;
         return J({ts:Math.floor(Date.now()/1000),checks:[
           {id:'watchdog',st:'ok',title:'Сторож туннелей работает',detail:''},
           {id:'disk',st:'ok',title:'Места на /opt достаточно',detail:'занято 4%, свободно 11.8G'},
-          {id:'xor',st:'ok',title:'OpenVPN с XOR',detail:'версия 2.6.23'},
+          {id:'xor',st:'ok',title:'OpenVPN с XOR и scramble v2.1',detail:'версия 2.6.24'},
           {id:'net',st:'ok',title:'Интернет напрямую работает',detail:'google.com ответил'},
           {id:'p-Helsinki',st:'ok',title:'Туннель Helsinki работает',detail:'tun_invnet2, маршруты, защита от утечки и правила на месте'},
           {id:'p-Oslo',st:'bad',title:'Туннель Oslo работает с ошибками',detail:'нет правил пропуска трафика (iptables);'},
@@ -2244,32 +2251,11 @@ function wanOpt(w,val,text,sel){
     (w.default?' · default':'')+(w.connected===false?(off?' · выключено, выбрать после подключения':' · не подключено'):'')+'</option>';
 }
 
-/* ════════════════════════════ XOR-ДЕТЕКТ (scramble в .ovpn) ════════════════════════════ */
-let XOR_CACHE={};
-// JSON.parse("null") исключения НЕ бросает, а дальше `p.name in null` роняет ensureXorFlags
-// и renderHero целиком — поэтому проверяем тип, а не только ловим исключение
-try{ XOR_CACHE=JSON.parse(sessionStorage.getItem('invnet-xor-cache')||'{}'); }catch(e){}
-if(!XOR_CACHE||typeof XOR_CACHE!=='object') XOR_CACHE={};
-let XOR_FETCHING=false;
-async function ensureXorFlags(){
-  if(XOR_FETCHING) return;
-  const miss=STATE.profiles.filter(p=>!(p.name in XOR_CACHE));
-  if(!miss.length) return;
-  XOR_FETCHING=true;
-  try{
-    for(const p of miss){
-      // continue, а не break: с break один сбойный профиль обрывал весь цикл, XOR_CACHE
-      // оставался пустым, и панель ЗАНИЖАЛА защиту — чипы XOR пропадали с плиток, бейдж
-      // «XOR-обфускация активна» гас, туннели помечались как обычный VPN. Держалось до F5,
-      // потому что ensureXorFlags зовётся только при смене состава профилей.
-      try{ const d=await API.json('profile',{name:p.name});
-        XOR_CACHE[p.name]=/(^|\n)\s*scramble\b/.test(d.content||''); }
-      catch(e){ continue; }
-    }
-    try{ sessionStorage.setItem('invnet-xor-cache',JSON.stringify(XOR_CACHE)); }catch(e){}
-    renderHero(); renderTiles(); renderTopo();
-  } finally { XOR_FETCHING=false; }
-}
+/* ════════════════════════════ РЕЖИМ МАСКИРОВКИ ════════════════════════════ */
+// p.obf определяет роутер по .ovpn (invnetctl status): v2.1 | xor | mixed | пусто
+const OBF={'v2.1':'scramble v2.1',xor:'XOR',mixed:'scramble'};   // mixed: у серверов профиля режим разный
+function obfName(p){ return OBF[p&&p.obf]||''; }
+function obfChip(p){ const n=obfName(p); return n?'<span class="xchip">'+n+'</span>':''; }
 
 /* ════════════════════════════ ПРОФИЛИ + АНТИ-МЕРЦАНИЕ ════════════════════════════ */
 let PROFILES_LOADED=false;
@@ -2297,7 +2283,6 @@ async function loadProfiles(){
   PROFILES_SIG=sig; STATE.profiles=arr;
   renderAllOverview(); updNavCounts(); renderKpis();
   if(DOMS.length) renderDomains();   // состояние правил зависит от туннелей
-  ensureXorFlags();
 }
 function renderAllOverview(){
   renderHero(); renderTiles(); renderTopo(); fillCheckipSelect(); renderProfilesView();
@@ -2325,15 +2310,14 @@ function renderHero(){
     else {
       const allLan=run.some(p=>p.mode==='all');
       const dev=run.reduce((n,p)=>n+(p.mode==='all'?0:(+p.devices_count||0)),0);
-      const xorN=run.filter(p=>XOR_CACHE[p.name]).length;
       const parts=[];
       parts.push(allLan?'весь LAN защищён':(dev?dev+' '+plural(dev,['устройство','устройства','устройств'])+' через VPN':'без привязанных устройств'));
-      if(xorN) parts.push('XOR на '+xorN+' из '+run.length);
       sub.textContent=parts.join(' · ');
     }
   }
-  const xor=STATE.profiles.some(p=>p.running&&XOR_CACHE[p.name]);
-  $('#xor-badge').hidden=!xor;
+  const run=STATE.profiles.filter(p=>p.running), obf=[...new Set(run.map(obfName).filter(Boolean))], open=run.filter(p=>!obfName(p)).length;
+  $('#xor-badge').hidden=!obf.length;
+  $('#xor-badge-text').textContent='Маскировка: '+obf.join(', ')+(open?' · без неё '+open+' '+plural(open,['туннель','туннеля','туннелей']):'');
 }
 
 /* плитки */
@@ -2352,7 +2336,7 @@ function renderTiles(){
     return '<div class="tile" data-name="'+esc(p.name)+'" role="button" tabindex="0" '+
       'aria-label="Профиль '+esc(p.name)+': '+st+'">'+
       '<span class="dot '+dot+'"></span><span class="tname">'+esc(p.name)+'</span>'+
-      (XOR_CACHE[p.name]?'<span class="xchip">XOR</span>':'')+
+      obfChip(p)+
       '<span class="route">'+esc(wanLabel(p.wan))+' → '+esc((p.remote||'—').split(' ')[0])+'</span>'+
       '<span class="tmeta">'+esc(meta)+'</span>'+
       '<button class="tgl'+(p.enabled?' on':'')+(TOGGLE_BUSY[p.name]?' busy':'')+'" data-tgl="'+esc(p.name)+'" '+
@@ -2393,18 +2377,20 @@ function ccName(c){ if(!c) return ''; const u=String(c).toUpperCase();
    поток дёргался бы на глазах. */
 let TOPO_SIG='';
 function topoRowHtml(p){
-  const xor=!!XOR_CACHE[p.name], kind=xor?'xor':'vpn';
+  const obf=obfName(p), kind=obf?'xor':'vpn';
   return '<div class="topo-row" data-p="'+esc(p.name)+'">'+
     '<div class="tn"><span class="tn-ic"><svg><use href="#ic-device"/></svg></span>'+
       '<span class="tn-tx"><small class="t-src"></small><b class="t-wan"></b></span></div>'+
-    '<div class="topo-wire"><span class="tw-tag '+kind+'">'+(xor?'XOR':'VPN')+'</span>'+
+    '<div class="topo-wire"><span class="tw-tag '+kind+'">'+(obf||'VPN')+'</span>'+
       // приём сверху — тот же порядок, что в карточке трафика, в итогах и в тултипе графика
       '<span class="tw-flow" role="img">'+
-        '<span class="tw-lane down"></span><span class="tw-lane up"></span></span>'+
-      '<span class="tw-rate"><b class="rrx">—</b><b class="rtx">—</b></span></div>'+
+        '<span class="tw-lane down"></span><span class="tw-lane up"></span></span></div>'+
     '<div class="tn"><span class="tn-ic exit '+kind+'"><svg><use href="#ic-globe"/></svg></span>'+
       '<span class="tn-tx"><b class="t-host"></b><span class="t-exit"></span></span>'+
       '<button class="tgl" data-tgl="'+esc(p.name)+'"></button></div>'+
+    '<div class="tw-stat"><span class="tw-rate"><b class="rrx">—</b><b class="rtx">—</b></span>'+
+      '<svg class="tw-spark" aria-hidden="true"></svg>'+
+      '<span class="tw-peak"></span></div>'+
   '</div>';
 }
 function topoPatch(row,p){
@@ -2431,8 +2417,8 @@ function renderTopo(){
   const wrap=$('#topo');
   if(!run.length){ TOPO_SIG=''; wrap.hidden=true; wrap.innerHTML=''; return; }
   wrap.hidden=false;
-  // каркас зависит только от состава строк и вида туннеля (XOR/VPN) — остальное патчится
-  const sig=JSON.stringify(run.map(p=>[p.name,XOR_CACHE[p.name]?1:0]));
+  // каркас зависит только от состава строк и режима маскировки — остальное патчится
+  const sig=JSON.stringify(run.map(p=>[p.name,p.obf||'']));
   if(sig!==TOPO_SIG){ TOPO_SIG=sig; wrap.innerHTML=run.map(topoRowHtml).join(''); }
   const rows=wrap.querySelectorAll('.topo-row');
   run.forEach((p,i)=>{ const row=rows[i]; if(row) topoPatch(row,p); });
@@ -2488,6 +2474,7 @@ function paintFlow(){
     setAttr(row.querySelector('.tw-flow'),'aria-label', known
       ? p.name+' — поток данных: приём '+rx+', отдача '+tx
       : p.name+' — скорость по туннелю недоступна');
+    paintSpark(row,p.name);
   });
 }
 $('#topo').addEventListener('click',e=>{
@@ -2557,7 +2544,8 @@ async function profileToggle(name,on){
       renderAllOverview();
       // срок в тексте считаем из бюджета, а не пишем константой: раньше стояло «за 20 с»,
       // а после подъёма LIMIT до 40 попыток реальное ожидание стало ~48 с — тост врал
-      toast(done?(on?'Туннель «'+name+'» запущен':'Туннель «'+name+'» остановлен')
+      const how=on&&obfName((arr||[]).find(x=>x.name===name));
+      toast(done?(on?'Туннель «'+name+'» запущен'+(how?' · '+how:''):'Туннель «'+name+'» остановлен')
                :'«'+name+'»: статус не сменился за '+budgetSec(on)+' с — смотрите Журнал',
             done?'ok':'error');
     } else setTimeout(check, tries<8?1200:3000);   // backoff: тот же бюджет вдвое меньшим числом запросов
@@ -2583,6 +2571,7 @@ async function loadStats(){
     paintFlow(); return;
   }
   const now=Date.now(), last=STATS_BUF[STATS_BUF.length-1];
+  updateRates(d.dev,now);
   // +d.rx||0 ДО вычисления дельты: Math.max(0,NaN) возвращает NaN, а не 0, и один неполный
   // ответ уносил NaN в буфер, оттуда в niceMax и в путь SVG — график пропадал целиком
   const dRx=+d.rx||0, dTx=+d.tx||0;
@@ -2592,7 +2581,17 @@ async function loadStats(){
     rxr=Math.max(0,(dRx-last.rx)/dt);      // кламп: счётчики сбрасываются при рестарте туннеля
     txr=Math.max(0,(dTx-last.tx)/dt);
   }
-  STATS_BUF.push({t:now,rx:dRx,tx:dTx,rxr,txr});
+  // Есть разбивка — общая скорость это сумма скоростей туннелей, а не дельта суммы счётчиков:
+  // у второй выключение или пропуск одного туннеля давали ложный ноль, а возврат — ложный пик.
+  // ok — у туннеля есть прошлый замер; без него скорость неизвестна (обрыв связи, перезагрузка), а не ноль.
+  const n={}; let first=false;
+  if(STATE.rateKnown){
+    const sl=Object.keys(STATE.rate); first=sl.length>0&&!sl.some(k=>STATE.rate[k].ok);
+    rxr=txr=0;
+    for(const slot of Object.keys(STATE.rate)){ const r=STATE.rate[slot]; rxr+=r.rxr; txr+=r.txr;
+      const p=STATE.profiles.find(x=>x.running&&String(x.slot)===slot); if(p&&r.ok) n[p.name]=[Math.round(r.rxr),Math.round(r.txr)]; }
+  }
+  STATS_BUF.push({t:now,rx:dRx,tx:dTx,rxr,txr,n,...(first&&{f:1})});
   if(STATS_BUF.length>BUF_MAX) STATS_BUF=STATS_BUF.slice(-BUF_MAX);
   try{ sessionStorage.setItem(BUF_KEY,JSON.stringify(STATS_BUF)); }catch(e){}
   $('#rx').textContent=fmtBytes(dRx); $('#tx').textContent=fmtBytes(dTx);
@@ -2600,8 +2599,6 @@ async function loadStats(){
   // Секунды приходят в отдельном поле uptime; строго >0 — при нуле поднятых туннелей CGI
   // отдаёт uptime:0, и «0ч 0м» было бы тем же враньём, ради которого поле и заводили.
   $('#up').textContent=(typeof d.uptime==='number'&&d.uptime>0)?fmtUp(d.uptime):'—';
-  $('#rx-rate').textContent=fmtRate(rxr); $('#tx-rate').textContent=fmtRate(txr);
-  updateRates(d.dev,now);
   renderChart();
   paintFlow();
 }
@@ -2619,53 +2616,130 @@ function updateRates(dev,now){
     const p=prev&&prev.v[slot];
     if(p){
       const dt=Math.max(.5,(now-prev.t)/1000);
-      out[slot]={rxr:Math.max(0,(rx-p.rx)/dt),txr:Math.max(0,(tx-p.tx)/dt)};
+      out[slot]={rxr:Math.max(0,(rx-p.rx)/dt),txr:Math.max(0,(tx-p.tx)/dt),ok:true};
     } else out[slot]={rxr:0,txr:0};
   }
   STATE.rateRaw=next; STATE.rate=out; renderKpis();
 }
 function niceMax(v){ if(v<=1024) return 1024; return Math.pow(2,Math.ceil(Math.log2(v))); }
+/* Ось — ВРЕМЯ, а не номер замера: пока вкладка скрыта, панель не опрашивает роутер, и по номерам
+   двадцать минут тишины схлопывались в один шаг. Перерыв дольше GAP — разрыв линии, а не прямая,
+   которой не было. Окно растёт с 1 до 10 минут, чтобы первые замеры не жались к краю. */
+const GAP=20000, SPANS=[60,120,300,600];
+let CHART_TUN='';                          // '' — все туннели вместе, иначе имя профиля
+function chartSpan(now){
+  const p=STATS_BUF.find(x=>now-x.t<=600000), s=p?(now-p.t)/1000:0;
+  return 1000*(SPANS.find(x=>s<=x)||600);
+}
+// замеры туннеля (или суммы) за окно: [{t,rx,tx}]; замер без этого туннеля — пропуск, а не ноль
+function chartPts(name,from){
+  const out=[];
+  STATS_BUF.forEach((p,i)=>{
+    if(!i||p.f||p.t<from||p.t-STATS_BUF[i-1].t>GAP) return;    // нет соседа — нет и скорости
+    if(!name) out.push({t:p.t,rx:p.rxr,tx:p.txr});
+    else if(p.n&&p.n[name]) out.push({t:p.t,rx:p.n[name][0],tx:p.n[name][1]});
+  });
+  return out;
+}
+// куски без перерывов → пути линии и заливки
+function chartPaths(pts,k,X,Y,base){
+  let line='',area='',seg=[];
+  const flush=()=>{ if(!seg.length) return;
+    const c=seg.map(p=>X(p.t).toFixed(1)+' '+Y(p[k]).toFixed(1));
+    if(c.length===1) c.push((X(seg[0].t)+.1).toFixed(1)+' '+Y(seg[0][k]).toFixed(1));   // одиночный замер — точкой
+    const l='M'+c.join('L'); line+=l;
+    area+=l+'L'+c[c.length-1].split(' ')[0]+' '+base+'L'+c[0].split(' ')[0]+' '+base+'Z'; seg=[]; };
+  pts.forEach(p=>{ if(seg.length&&p.t-seg[seg.length-1].t>GAP) flush(); seg.push(p); });
+  flush(); return {line,area};
+}
+function chartSvg(P,R){
+  return '<path d="'+R.area+'" fill="var(--rx)" fill-opacity=".14"/>'+
+    '<g fill="none" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round">'+
+    '<path d="'+P.line+'" stroke="var(--tx)"/><path d="'+R.line+'" stroke="var(--rx)"/></g>';
+}
+/* мини-график в строке туннеля: то же окно и те же цвета, своя шкала (подпись «пик») */
+function paintSpark(row,name){
+  const svg=row.querySelector('.tw-spark'), W=svg.clientWidth, H=svg.clientHeight; if(!W||!H) return;
+  const now=(STATS_BUF[STATS_BUF.length-1]||{t:Date.now()}).t, span=chartSpan(now), pts=chartPts(name,now-span);
+  const pk=Math.max(0,...pts.map(p=>Math.max(p.rx,p.tx))), m=niceMax(pk);
+  const X=t=>W-(now-t)/span*W, Y=v=>H-1.5-v/m*(H-4);
+  const html='<line x1="0" x2="'+W+'" y1="'+(H-.5)+'" y2="'+(H-.5)+'" stroke="var(--hairline-hi)"/>'+
+    chartSvg(chartPaths(pts,'tx',X,Y,H-1),chartPaths(pts,'rx',X,Y,H-1));
+  setAttr(svg,'viewBox','0 0 '+W+' '+H);
+  svg.innerHTML=html;
+  const lab=pts.length?'<b>'+fmtRate(pk)+'</b>пик за '+span/60000+' мин':'';
+  const el=row.querySelector('.tw-peak'); if(el.dataset.k!==lab){ el.dataset.k=lab; el.innerHTML=lab; }
+}
+function renderChartTuns(){
+  const run=STATE.profiles.filter(p=>p.running).map(p=>p.name), box=$('#chart-tuns');
+  if(run.length<2||!run.includes(CHART_TUN)) CHART_TUN='';   // кнопок нет — и отбора быть не должно
+  const sig=run.length>1&&STATE.rateKnown?JSON.stringify([run,CHART_TUN]):'';
+  if(box.dataset.sig===sig) return;
+  box.dataset.sig=sig; box.hidden=!sig;
+  const f=box.contains(document.activeElement)?document.activeElement.dataset.tun:null;
+  box.innerHTML=sig?['',...run].map(n=>'<button class="chipf'+(n===CHART_TUN?' on':'')+'" data-tun="'+esc(n)+'" aria-pressed="'+(n===CHART_TUN)+'">'+(n?esc(n):'Все')+'</button>').join(''):'';
+  if(f!==null){ const b=[...box.children].find(x=>x.dataset.tun===f); if(b) b.focus(); }
+}
+$('#chart-tuns').addEventListener('click',e=>{ const b=e.target.closest('[data-tun]');
+  if(b){ CHART_TUN=b.dataset.tun; renderChart(); } });
+let CHART=null;                            // геометрия последней отрисовки — для подсказки
 function renderChart(){
   if(CUR_TAB!=='overview') return;         // буфер копится всегда, но SVG перестраиваем только когда виден
-  const svg=$('#traffic-chart'), empty=$('#chart-empty');
-  const pts=STATS_BUF.slice(1);            // первая точка без скорости
-  const count=(window.__STATUS||{}).count;
-  if(pts.length<2){
-    empty.textContent=count===0?'туннели не активны':'собираю данные…';
-    empty.classList.add('show'); svg.innerHTML=''; $('#chart-max').textContent=''; return;
+  renderChartTuns();
+  const svg=$('#traffic-chart'), empty=$('#chart-empty'), last=STATS_BUF[STATS_BUF.length-1];
+  const now=last?last.t:Date.now(), span=chartSpan(now), pts=chartPts(CHART_TUN,now-span);
+  const cur=pts[pts.length-1], live=cur&&cur.t===now;
+  $('#rx-rate').textContent=live?fmtRate(cur.rx):'—'; $('#tx-rate').textContent=live?fmtRate(cur.tx):'—';
+  const W=svg.clientWidth, H=svg.clientHeight;
+  if(pts.length<2||!W||!H){
+    empty.textContent=(window.__STATUS||{}).count===0?'туннели не активны':'собираю данные…';
+    empty.classList.add('show'); svg.innerHTML=''; CHART=null; $('#peak').textContent='—'; return;
   }
   empty.classList.remove('show');
-  const W=600,Hh=150,m=niceMax(Math.max(...pts.map(p=>Math.max(p.rxr,p.txr))));
-  const X=i=>i/(pts.length-1)*W, Y=v=>Hh-6-(v/m)*(Hh-18);
-  const line=k=>pts.map((p,i)=>(i?'L':'M')+X(i).toFixed(1)+' '+Y(p[k]).toFixed(1)).join('');
-  svg.innerHTML=
-    '<defs><linearGradient id="grx" x1="0" y1="0" x2="0" y2="1">'+
-    '<stop offset="0" stop-color="var(--rx)" stop-opacity=".3"/>'+
-    '<stop offset="1" stop-color="var(--rx)" stop-opacity="0"/></linearGradient></defs>'+
-    '<path d="'+line('rxr')+' L'+W+' '+Hh+' L0 '+Hh+' Z" fill="url(#grx)"/>'+
-    '<path d="'+line('rxr')+'" fill="none" stroke="var(--rx)" stroke-width="2" vector-effect="non-scaling-stroke"/>'+
-    '<path d="'+line('txr')+'" fill="none" stroke="var(--tx)" stroke-width="2" vector-effect="non-scaling-stroke"/>'+
-    '<line id="chart-cross" y1="0" y2="'+Hh+'" stroke="var(--hairline-hi)" stroke-width="1" vector-effect="non-scaling-stroke" visibility="hidden"/>';
-  $('#chart-max').textContent='до '+fmtRate(m);
+  const pr=Math.max(...pts.map(p=>p.rx)), pt=Math.max(...pts.map(p=>p.tx)), m=niceMax(Math.max(pr,pt));
+  const T=16, B=H-20;                      // сверху место подписи шкалы, снизу — времени
+  const X=t=>W-(now-t)/span*W, Y=v=>B-v/m*(B-T), min=span/60000;
+  let g='';
+  [1,.5,0].forEach(f=>{ const y=Math.round(Y(m*f))+.5;
+    g+='<line class="grid" x1="0" x2="'+W+'" y1="'+y+'" y2="'+y+'"/>'; });
+  const ylab=[1,.5].map(f=>'<text x="0" y="'+(Math.round(Y(m*f))-4)+'">'+fmtRate(m*f)+'</text>').join('');
+  const ago=f=>{ const s=min*60*f; return s<60?'−'+s+' с':'−'+(s/60).toLocaleString('ru-RU')+' мин'; };
+  const xlab='<text x="0" y="'+(H-4)+'">'+ago(1)+'</text><text x="'+W/2+'" y="'+(H-4)+'" text-anchor="middle">'+ago(.5)+
+    '</text><text x="'+W+'" y="'+(H-4)+'" text-anchor="end">сейчас</text>';
+  svg.setAttribute('viewBox','0 0 '+W+' '+H);
+  svg.innerHTML=g+chartSvg(chartPaths(pts,'tx',X,Y,B),chartPaths(pts,'rx',X,Y,B))+ylab+xlab+
+    '<g id="chart-cross" visibility="hidden"><line y1="'+T+'" y2="'+B+'" stroke="var(--hairline-hi)"/>'+
+    '<circle r="3.5" fill="var(--tx)"/><circle r="3.5" fill="var(--rx)"/></g>';
+  setAttr(svg,'aria-label','Скорость '+(CHART_TUN?'туннеля '+CHART_TUN:'всех туннелей')+' за '+min+' мин: приём сейчас '+
+    $('#rx-rate').textContent+', пик '+fmtRate(pr)+'; отдача сейчас '+$('#tx-rate').textContent+', пик '+fmtRate(pt));
+  $('#peak').textContent='↓ '+fmtRate(pr)+' ↑ '+fmtRate(pt);
+  CHART={pts,X,Y,W};
+  if(CHART_X!==null) chartTip(CHART_X);    // курсор стоит на графике — подсказка не должна моргать
 }
-(function chartHover(){
-  const wrap=$('#chart-wrap'), tip=$('#chart-tip');
-  function move(e){
-    const pts=STATS_BUF.slice(1); if(pts.length<2) return;
-    const r=wrap.getBoundingClientRect();
-    const fx=Math.min(1,Math.max(0,(e.clientX-r.left)/r.width));
-    const i=Math.round(fx*(pts.length-1)), p=pts[i];
-    const cross=$('#chart-cross');
-    if(cross){ cross.setAttribute('x1',fx*600); cross.setAttribute('x2',fx*600);
-      cross.setAttribute('visibility','visible'); }
-    tip.style.display='block';
-    tip.style.left=(fx*100)+'%'; tip.style.top='30%';
-    tip.textContent=new Date(p.t).toLocaleTimeString('ru-RU')+' · ↓'+fmtRate(p.rxr)+' ↑'+fmtRate(p.txr);
-  }
-  function leave(){ tip.style.display='none';
-    const c=$('#chart-cross'); if(c) c.setAttribute('visibility','hidden'); }
-  wrap.addEventListener('pointermove',move);
-  wrap.addEventListener('pointerleave',leave);
+let CHART_X=null;
+function chartTip(x){
+  const tip=$('#chart-tip'), g=$('#chart-cross'); CHART_X=x;
+  if(!CHART||!g){ tip.style.display='none'; return; }
+  const {pts,X,Y,W}=CHART;
+  const p=pts.reduce((a,b)=>Math.abs(X(b.t)-x)<Math.abs(X(a.t)-x)?b:a), px=X(p.t);
+  const [l,ct,cr]=g.children;
+  l.setAttribute('x1',px); l.setAttribute('x2',px);
+  ct.setAttribute('cx',px); ct.setAttribute('cy',Y(p.tx)); cr.setAttribute('cx',px); cr.setAttribute('cy',Y(p.rx));
+  g.setAttribute('visibility','visible');
+  tip.innerHTML=new Date(p.t).toLocaleTimeString('ru-RU')+'<br><span class="rrx">↓ '+fmtRate(p.rx)+'</span> <span class="rtx">↑ '+fmtRate(p.tx)+'</span>';
+  tip.style.display='block';
+  const w=tip.offsetWidth;                 // рядом с линией, но не за краем карточки
+  tip.style.left=Math.max(0,px+12+w>W?px-12-w:px+12)+'px'; tip.style.top='18px';
+}
+(function(){
+  const wrap=$('#chart-wrap');
+  const move=e=>chartTip(e.clientX-wrap.getBoundingClientRect().left);
+  const leave=()=>{ CHART_X=null; $('#chart-tip').style.display='none';
+    const g=$('#chart-cross'); if(g) g.setAttribute('visibility','hidden'); };
+  wrap.addEventListener('pointerdown',move); wrap.addEventListener('pointermove',move);
+  wrap.addEventListener('pointerleave',leave); wrap.addEventListener('pointercancel',leave);
+  let raf=0;                               // SVG рисуется в пикселях блока — при смене ширины перерисовать
+  new ResizeObserver(()=>{ cancelAnimationFrame(raf); raf=requestAnimationFrame(()=>{ renderChart(); paintFlow(); }); }).observe(wrap);
 })();
 
 /* ════════════════════════════ ПРОВЕРКА IP ════════════════════════════ */
@@ -2780,7 +2854,7 @@ function renderProfilesView(){
       '<div class="prow">'+
         '<div class="pinfo" data-act="info" role="button" tabindex="0" aria-label="Устройства профиля '+esc(p.name)+'">'+
           '<div class="pname"><span class="dot '+dot+'"></span><span class="nm">'+esc(p.name)+'</span>'+
-          (XOR_CACHE[p.name]?'<span class="xchip">XOR</span>':'')+'</div>'+
+          obfChip(p)+'</div>'+
           '<div class="pbadges">'+
             (p.wan?'<span class="pb wan">via '+esc(wanLabel(p.wan))+'</span>':'')+
             '<span class="pb">'+esc(devb)+'</span>'+
@@ -2847,7 +2921,7 @@ $('#upload-btn').addEventListener('click',async()=>{
   if(!name) return toast('Укажите имя профиля','error');
   if(!/^[A-Za-z0-9._-]+$/.test(name)) return toast('Имя: латиница, цифры, точка, дефис','error');
   if(!/^\s*(client|tls-client)\s*$/m.test(content)) return toast('Конфиг не похож на client (.ovpn)','error');
-  if(!/^remote /m.test(content)) return toast('В конфиге нет директивы remote','error');
+  if(!/^[ \t]*remote[ \t]/m.test(content)) return toast('В конфиге нет директивы remote','error');
   const btn=$('#upload-btn'); btn.disabled=true;
   try{
     const r=await API.post('upload-profile',null,
@@ -2855,7 +2929,7 @@ $('#upload-btn').addEventListener('click',async()=>{
     const ok=r.includes('Сохранён');
     toast(r.trim()||'Готово',ok?'ok':'error');
     if(ok){ $('#new-name').value=''; $('#new-content').value='';
-      delete XOR_CACHE[name]; PROFILES_SIG=''; loadProfiles(); }
+      PROFILES_SIG=''; loadProfiles(); }
   }catch(e){ toast('Ошибка загрузки профиля','error'); }
   finally{ btn.disabled=false; }
 });
@@ -2934,7 +3008,7 @@ document.addEventListener('keydown',e=>{
 });
 $('#m-save').addEventListener('click',async()=>{
   const content=$('#m-content').value, newName=$('#m-name').value.trim();
-  if(!/^remote /m.test(content)) return toast('В конфиге нет директивы remote','error');
+  if(!/^[ \t]*remote[ \t]/m.test(content)) return toast('В конфиге нет директивы remote','error');
   if(!/^[A-Za-z0-9._-]+$/.test(newName)) return toast('Имя: латиница, цифры, точка, дефис','error');
   const btn=$('#m-save'); btn.disabled=true;
   try{
@@ -2947,7 +3021,6 @@ $('#m-save').addEventListener('click',async()=>{
       'name='+encodeURIComponent(newName)+'&content='+encodeURIComponent(content)).then(x=>x.json());
     if(r.error) throw new Error(r.error);
     toast('Профиль «'+(r.name||newName)+'» сохранён'+(r.restarted?' и перезапущен':''),'ok');
-    delete XOR_CACHE[MODAL_NAME]; delete XOR_CACHE[r.name||newName];
     closeModal(); PROFILES_SIG=''; loadProfiles();
   }catch(e){ toast('Ошибка сохранения: '+(e.message||''),'error'); }
   finally{ btn.disabled=false; }
@@ -4402,7 +4475,6 @@ function renderKpis(){
   const html=k.map(o=>'<a class="kpi" href="'+esc(o.h)+'"><small>'+esc(o.s)+'</small><b class="'+(o.c||'')+'">'+esc(o.b)+'</b><span>'+esc(o.x)+'</span></a>').join('');
   if(html===KPI_SIG) return; KPI_SIG=html; box.innerHTML=html; box.hidden=false;
 }
-function fmtRate(v){ return fmtBytes(v||0)+'/с'; }
 async function primeCounters(){
   if(ROUTES_N===null){ try{ const r=await API.json('routes'); if(Array.isArray(r)&&ROUTES_N===null){ ROUTES_N=r.length; updNavCounts(); } }catch(e){} }
   if(!DOMS.length){ try{ const r=await API.json('domains'); if(Array.isArray(r)&&!DOMS.length){ DOMS=r; updNavCounts(); } }catch(e){} }

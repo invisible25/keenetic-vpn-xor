@@ -1,5 +1,5 @@
 #!/bin/sh
-# Перепаковывает XOR-openvpn .ipk, поднимая Version до epoch'нутой (по умолчанию 1:2.6.23-1).
+# Перепаковывает XOR-openvpn .ipk, поднимая Version до epoch'нутой (по умолчанию 1:2.6.24-1).
 #
 # Зачем: наш XOR-бинарь пакуется как пакет `openvpn-openssl` (перекрывает стоковый). У стока
 # из Entware — та же базовая версия, поэтому без epoch'а opkg мог бы выбрать сток.
@@ -11,7 +11,7 @@ set -e
 HERE=$(cd "$(dirname "$0")" && pwd)
 SRCDIR="${1:-$HERE/openvpn}"
 OUT="${2:-$HERE/out}"
-NEWVER="${3:-1:2.6.23-1}"
+NEWVER="${3:-1:2.6.24-1}"
 mkdir -p "$OUT"
 OUT=$(cd "$OUT" && pwd)     # абсолютный путь: ниже делаем cd в $tmp перед tar -czf "$OUT/..."
 

@@ -152,8 +152,9 @@ tail -f /opt/var/log/invnet-web.err         # ошибки веб-панели
 
 ## OpenVPN + XOR
 
-`openvpn` 2.6.23 собран с патчем Tunnelblick **scramble** (`scramble obfuscate <key>` / `scramble xormask <key>`)
-для обфускации трафика и обхода DPI. Сборка — Entware buildroot, по одному `.ipk` на архитектуру.
+`openvpn` 2.6.24 собран с патчем Tunnelblick **scramble** (`scramble obfuscate <key>` / `scramble xormask <key>`)
+и режимом **scramble v2.1** (`scramble v2.1 <key>`) для обфускации трафика и обхода DPI. Для v2.1 часы роутера
+и сервера должны расходиться не больше чем на 2 минуты. Режим профиля панель показывает сама. Сборка — Entware buildroot, по одному `.ipk` на архитектуру.
 
 ## 💚 Поддержать проект
 

@@ -46,7 +46,7 @@ if [ "$REQUEST_METHOD" = "POST" ]; then
 
   if [ -n "$CONTENT" ]; then
     CONTENT=$(urldecode "$CONTENT")
-    printf '%s\n' "$CONTENT" | grep -qE '^remote ' || { echo '{"error":"no remote line"}'; exit 0; }
+    printf '%s\n' "$CONTENT" | grep -qE '^[[:space:]]*remote[[:space:]]' || { echo '{"error":"no remote line"}'; exit 0; }
     save_ovpn "$F" || { echo '{"error":"не удалось записать конфиг, проверьте место на накопителе"}'; exit 0; }
   fi
 
@@ -104,7 +104,7 @@ if [ -f "$META" ]; then
   MODE=$(jq -r '.mode // "devices"' "$META" 2>/dev/null)
   WAN=$(jq -r '.wan // ""' "$META" 2>/dev/null)
 fi
-REMOTE=$(grep -E '^remote ' "$F" 2>/dev/null | head -1 | awk '{print $2}')
+REMOTE=$(grep -E '^[[:space:]]*remote[[:space:]]' "$F" 2>/dev/null | head -1 | awk '{print $2}')
 
 # конфиг — через stdin: аргумент команды не бывает длиннее 128 КБ
 jq -Rs \

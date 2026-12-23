@@ -1061,15 +1061,15 @@ _M
     ip=""
     [ "$run" = true ] && [ "$slot" != "-1" ] && \
       ip=$(ip -br -4 addr show "tun_invnet$slot" 2>/dev/null | awk '{print $3}')
-    remote=$(grep -Em1 '^remote ' "$f" 2>/dev/null | awk '{print $2}')
+    remote=$(grep -Em1 '^[[:space:]]*remote[[:space:]]' "$f" 2>/dev/null | awk '{print $2}')
 
     [ "$first" -eq 0 ] && echo ','
     first=0
     jq -n --arg name "$pr" --arg ip "${ip:-}" --arg remote "${remote:-}" \
-          --arg wan "${wan:-}" --arg mode "$mode" \
+          --arg wan "${wan:-}" --arg mode "$mode" --arg obf "$(scramble_of "$f")" \
           --argjson en $en --argjson run $run --argjson slot "${slot:--1}" \
           --argjson devc "${devc:-0}" --argjson sched $sched \
-      '{name:$name,enabled:$en,running:$run,slot:$slot,ip:$ip,remote:$remote,wan:$wan,mode:$mode,devices_count:$devc,sched:$sched}'
+      '{name:$name,enabled:$en,running:$run,slot:$slot,ip:$ip,remote:$remote,wan:$wan,mode:$mode,devices_count:$devc,sched:$sched,obf:$obf}'
   done
   echo; echo ']'
 }

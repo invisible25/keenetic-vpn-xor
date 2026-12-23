@@ -28,14 +28,25 @@ else chk disk ok "Места на /opt достаточно" "занято ${USE
 [ "$(date +%Y)" -ge 2026 ] 2>/dev/null && chk time ok "Время роутера верное" "$(date '+%F %T')" \
   || chk time bad "Время роутера сбито" "$(date '+%F %T') — без верного времени TLS к серверам VPN не пройдёт"
 OV=$(/opt/sbin/openvpn --version 2>/dev/null | head -1 | awk '{print $2}')
-grep -q scramble /opt/sbin/openvpn 2>/dev/null && chk xor ok "OpenVPN с XOR" "версия ${OV:-?}" \
-  || chk xor bad "OpenVPN без XOR-патча" "версия ${OV:-?}: обфускация не будет работать, переустановите openvpn-openssl из фида invnet"
+V21=0; grep -q 'ivpn-scramble-v2.1' /opt/sbin/openvpn 2>/dev/null && V21=1
+if ! grep -q scramble /opt/sbin/openvpn 2>/dev/null; then
+  chk xor bad "OpenVPN без XOR-патча" "версия ${OV:-?}: обфускация не будет работать, переустановите openvpn-openssl из фида invnet"
+elif [ "$V21" = 1 ]; then chk xor ok "OpenVPN с XOR и scramble v2.1" "версия ${OV:-?}"
+else chk xor ok "OpenVPN с XOR" "версия ${OV:-?}, scramble v2.1 не поддерживает"; fi
 
 # ── интернет ──
 WAN=$(ip route show default 2>/dev/null | grep -v tun_invnet | sed -n 's/.*dev \([^ ]*\).*/\1/p' | head -1)
 [ -n "$WAN" ] && chk wan ok "Есть основной выход в интернет" "$WAN" || chk wan bad "Нет основного выхода в интернет" "в таблице main нет маршрута по умолчанию"
 nslookup google.com >/dev/null 2>&1 && chk dns ok "DNS отвечает" "" || chk dns bad "DNS не отвечает" "nslookup google.com не прошёл"
-C=$(curl -s -o /dev/null -w '%{http_code}' --max-time 6 https://www.google.com/generate_204 2>/dev/null)
+HD=$(curl -s -D - -o /dev/null -w 'code=%{http_code}\n' --max-time 6 https://www.google.com/generate_204 2>/dev/null | tr -d '\r')
+C=$(printf '%s\n' "$HD" | sed -n 's/^code=//p')
+# насколько часы роутера расходятся с сервером: scramble v2.1 терпит не больше 2 минут.
+# Дату разбираем сами: `date -d` у busybox и coreutils понимает разные форматы.
+SKEW=$(printf '%s\n' "$HD" | awk -v now="$(date +%s)" 'tolower($1) == "date:" {
+  m = (index("JanFebMarAprMayJunJulAugSepOctNovDec", $4) + 2) / 3; y = $5; split($6, t, ":")
+  if (m <= 2) { y--; m += 12 }
+  d = 365*y + int(y/4) - int(y/100) + int(y/400) + int((153*(m-3)+2)/5) + $3 - 719469
+  s = now - (d*86400 + t[1]*3600 + t[2]*60 + t[3]); print (s < 0 ? -s : s); exit }')
 [ "$C" = 204 ] && chk net ok "Интернет напрямую работает" "google.com ответил" \
   || chk net warn "Интернет напрямую не отвечает" "google.com: код ${C:-нет ответа}"
 
@@ -44,15 +55,26 @@ N=0
 for m in "$META"/*.json; do
   [ -f "$m" ] || continue
   [ "$(jq -r '.enabled // false' "$m" 2>/dev/null)" = true ] || continue
-  p=$(basename "$m" .json); N=$((N + 1))
+  p=$(basename "$m" .json); N=$((N + 1)); OBF=$(scramble_of "/opt/etc/openvpn/profiles/$p.ovpn")
+  if [ "$OBF" = v2.1 ] || [ "$OBF" = mixed ]; then
+    [ "$V21" = 1 ] || chk "v-$p" bad "Профилю $p нужен OpenVPN с scramble v2.1" "установлена версия ${OV:-?}, обновите openvpn-openssl"
+    [ "${SKEW:-0}" -gt 120 ] 2>/dev/null && chk "c-$p" bad "Часы роутера сбиты для профиля $p" "расхождение $SKEW с, scramble v2.1 допускает не больше 120"
+  fi
   S=$(cat "$RUN/$p.slot" 2>/dev/null)
   if ! vpn_alive "$p"; then chk "p-$p" bad "Туннель $p не запущен" "включён, но процесса нет — смотрите журнал профиля"; continue; fi
-  if [ -z "$S" ] || ! ip link show "tun_invnet$S" >/dev/null 2>&1; then chk "p-$p" warn "Туннель $p поднимается" "процесс есть, интерфейса ещё нет"; continue; fi
+  if [ -z "$S" ] || ! ip link show "tun_invnet$S" >/dev/null 2>&1; then
+    WHY="процесс есть, интерфейса ещё нет"
+    case "$(tail -n 60 "$LOGD/invnet-$p.log" 2>/dev/null | grep -o 'scramble v2\.1: [a-z ]*' | tail -1)" in
+      *'no answer'*)  WHY="сервер не отвечает на scramble v2.1: проверьте время роутера и адрес сервера" ;;
+      *'server response not'*) WHY="ключ scramble v2.1 не подходит, или сервер его не поддерживает" ;;
+    esac
+    chk "p-$p" warn "Туннель $p поднимается" "$WHY"; continue
+  fi
   TB=$((101 + S)); PROB=""
   ip route show table "$TB" 2>/dev/null | grep -q "default dev tun_invnet$S" || PROB="$PROB нет маршрута через туннель (таблица $TB);"
   ip route show table "$TB" 2>/dev/null | grep -q blackhole || PROB="$PROB нет защиты от утечки (blackhole);"
   iptables -S FORWARD 2>/dev/null | grep -q "tun_invnet$S" || PROB="$PROB нет правил пропуска трафика (iptables);"
-  [ -z "$PROB" ] && chk "p-$p" ok "Туннель $p работает" "tun_invnet$S, маршруты, защита от утечки и правила на месте" \
+  [ -z "$PROB" ] && chk "p-$p" ok "Туннель $p работает" "$(case "$OBF" in v2.1) printf 'scramble v2.1, ' ;; xor) printf 'XOR, ' ;; esac)tun_invnet$S, маршруты, защита от утечки и правила на месте" \
     || chk "p-$p" bad "Туннель $p работает с ошибками" "${PROB# }"
 done
 # ── сервисы и домены ──
@@ -101,7 +123,7 @@ echo "Роутер: $(echo "$H" | jq -r '"\(.model // "?") · KeeneticOS \(.titl
 echo "invnet ${VER:-?} · OpenVPN ${OV:-?} · $(uname -r)"
 sec "Проверки"
 awk -F'|' '{ m=($2=="ok")?"[ok]  ":($2=="warn")?"[!]   ":($2=="bad")?"[ОШ]  ":"[i]   "; print m $3 ($4!=""?" — " $4:"") }' "$R"
-sec "Профили"; /opt/sbin/invnetctl status 2>/dev/null | jq -r '.[] | "\(.name): \(if .running then "работает" elif .enabled then "включён, не работает" else "выключен" end) · слот \(.slot) · WAN \(.wan // "авто") · \(.mode) · \(.remote)"' 2>/dev/null
+sec "Профили"; /opt/sbin/invnetctl status 2>/dev/null | jq -r '.[] | "\(.name): \(if .running then "работает" elif .enabled then "включён, не работает" else "выключен" end) · слот \(.slot) · WAN \(.wan // "авто") · \(.mode) · \(if .obf == "" then "без маскировки" elif .obf == "v2.1" then "scramble v2.1" else .obf end) · \(.remote)"' 2>/dev/null
 sec "Каналы (WAN)"; /opt/share/invnet/cgi-bin/wans 2>/dev/null | sed '1,/^\r*$/d' | jq -r '.[] | "\(.label) — \(.iface) \(.ip)\(if .default then " · основной" else "" end)\(if .connected then "" else " · не подключён" end)"' 2>/dev/null
 sec "Правила маршрутизации invnet (ip rule < 100)"; ip rule 2>/dev/null | awk -F: '$1+0<100 && $1+0>0' | head -80
 echo "маршрутов в invnet-routes.conf: $(jq 'length' /opt/etc/openvpn/invnet-routes.conf 2>/dev/null)"

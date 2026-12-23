@@ -26,7 +26,7 @@ CONTENT=$(urldecode "$CONTENT")
 [ -z "$CONTENT" ] && { echo "конфиг пустой"; exit 1; }
 
 printf '%s\n' "$CONTENT" | grep -qE '^(client|tls-client)' || { echo "не похоже на client-config (нет 'client')"; exit 1; }
-printf '%s\n' "$CONTENT" | grep -qE '^remote ' || { echo "нет директивы 'remote'"; exit 1; }
+printf '%s\n' "$CONTENT" | grep -qE '^[[:space:]]*remote[[:space:]]' || { echo "нет директивы 'remote'"; exit 1; }
 
 save_ovpn "$DIR/${NAME}.ovpn" || { echo "не удалось записать конфиг, проверьте место на накопителе"; exit 0; }
 echo "Сохранён профиль: ${NAME} ($(wc -l < $DIR/${NAME}.ovpn) строк)"
