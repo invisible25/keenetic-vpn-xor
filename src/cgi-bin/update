@@ -22,11 +22,15 @@ A=$(printf '%s' "$QUERY_STRING" | tr '&' '\n' | sed -n 's/^a=//p' | head -1 | tr
 
 OC=/opt/tmp/opkg-invnet-only.conf; LIMIT=${INVNET_UPD_LIMIT:-120}   # переменная — только для проверки сторожа
 
-# конфиг opkg только с фидом invnet; нет описания фида — обычный конфиг
+# конфиг opkg только с фидом invnet; нет описания фида — обычный конфиг.
+# Одного -f мало: opkg всё равно дочитывает /opt/etc/opkg/*.conf, и чужой молчащий фид (awg-manager
+# на SE) срывал наше обновление. OPKG_CONF_DIR уводит его в пустой каталог.
 mkconf() {
+  unset OPKG_CONF_DIR
   if [ -f /opt/etc/opkg/invnet.conf ]; then
     grep -E '^(arch|dest|lists_dir|option)' /opt/etc/opkg.conf > "$OC" 2>/dev/null
     grep -h '^src' /opt/etc/opkg/invnet.conf >> "$OC"
+    mkdir -p /opt/tmp/opkg-invnet-only.d && export OPKG_CONF_DIR=/opt/tmp/opkg-invnet-only.d
   else cp /opt/etc/opkg.conf "$OC"; fi
 }
 # opkg <аргументы> со сторожем: дольше $LIMIT с — снимаем его wget.
