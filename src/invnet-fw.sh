@@ -138,6 +138,62 @@ invnet_fw_remove_dev() {
   while ipt -t nat -D POSTROUTING -o "$_dev" -j MASQUERADE; do :; done
 }
 
+# ── Запреты и расписания Keenetic для трафика в туннели ──
+# Первое правило _NDM_HOTSPOT_FWD отпускает всё, что уходит в неизвестный прошивке интерфейс, а наш tun
+# ей неизвестен: устройство с запретом или вне расписания продолжало работать через VPN. Держим копию
+# цепочки прошивки без этого правила и ставим её на вход в туннели раньше всех ACCEPT.
+# Начатые соединения проверяем только по набору запрещённых MAC (он идёт первым): цепочка бывает в
+# полсотни правил, гонять через неё каждый пакет слабому роутеру незачем.
+HS_NDM=_NDM_HOTSPOT_FWD
+HS_JUMP='-A FORWARD -o tun_invnet+ -j INVNET_HS'
+HS_EST='-A INVNET_HS -m state --state RELATED,ESTABLISHED -j RETURN'
+
+# stdin — правила INVNET_HS; цепочка меняется целиком за один раз
+invnet_fw_load_hs() {
+  _hs=$(cat); _k=0
+  while :; do
+    { echo '*filter'; echo ':INVNET_HS - [0:0]'; echo '-F INVNET_HS'; printf '%s\n' "$_hs"; echo COMMIT; } \
+      | iptables-restore --noflush 2>/dev/null; _rc=$?
+    [ "$_rc" -eq 4 ] || return "$_rc"
+    _k=$((_k+1)); [ "$_k" -ge 10 ] && return "$_rc"
+    sleep 0.25 2>/dev/null || sleep 1
+  done
+}
+
+invnet_fw_assert_hs() {
+  case "${1:-filter}" in filter) ;; *) return 0 ;; esac
+  _snap=$(ipt_snap filter "$HS_NDM"); _rc=$?
+  [ "$_rc" -eq 4 ] && return 0                          # таблица занята — оставляем как есть до следующего раза
+  [ "$_rc" -eq 0 ] || { invnet_fw_remove_hs; return 0; }
+  # ссылки на другие цепочки NDM не берём: с ними прошивка не смогла бы их удалить
+  _want=$(printf '%s\n' "$_snap" | awk -v est="$HS_EST" '
+    !/^-A / || / --slout / { next }
+    !/ -j (DROP|REJECT|RETURN|ACCEPT)( |$)/ { next }
+    { sub(/^-A [^ ]+/, "-A INVNET_HS"); sub(/ -j ACCEPT$/, " -j RETURN") }
+    !e && !/ --match-set _NDM_HTSP_MAC_BLOCK src .*-j DROP$/ { print est; e = 1 }
+    { print }')
+  [ -n "$_want" ] || { invnet_fw_remove_hs; return 0; }
+  _have=$(ipt_snap filter INVNET_HS); _rc=$?
+  [ "$_rc" -eq 4 ] && return 0
+  if [ "$_rc" -ne 0 ] || [ "$(printf '%s\n' "$_have" | grep '^-A')" != "$_want" ]; then
+    # незнакомое условие в новой прошивке не должно оставить нас совсем без запретов
+    printf '%s\n' "$_want" | invnet_fw_load_hs \
+      || printf '%s\n' "$_want" | grep -- '--match-set _NDM_HTSP_MAC_BLOCK src' | invnet_fw_load_hs || return 0
+  fi
+  _pos=$(ipt_snap filter FORWARD | awk -v j="$HS_JUMP" '
+    $0 == j { n++; if (!acc) top = 1; next } / -j ACCEPT$/ { acc = 1 } END { print n + 0, top + 0 }')
+  # лишние копии безвредны, снимает их только apply под своим локом (как и у INVNET_DOM)
+  if [ "${DOM_DEDUP:-0}" = 1 ] && [ "${_pos% *}" -gt 1 ]; then
+    while ipt -D ${HS_JUMP#-A }; do :; done; _pos='0 0'
+  fi
+  [ "${_pos#* }" = 1 ] || ipt -I FORWARD 1 -o tun_invnet+ -j INVNET_HS
+}
+
+invnet_fw_remove_hs() {
+  while ipt -D ${HS_JUMP#-A }; do :; done
+  ipt -F INVNET_HS; ipt -X INVNET_HS
+}
+
 # ── WAN-политика: LAN-устройство → физический WAN-канал (минуя VPN) ──
 # Без NAT/FORWARD пакет уходит в WAN с приватным src и попадает под policy DROP
 # NDM. Правила точечные по паре (устройство, WAN). Идемпотентно; $1 = таблица
@@ -347,9 +403,10 @@ invnet_fw_remove_domains() {
   invnet_fw_remove_dns
 }
 
-# Переутвердить все активные туннели + WAN-политику + прямые маршруты + домены.
+# Переутвердить запреты Keenetic + все активные туннели + WAN-политику + прямые маршруты + домены.
 # $1 (необязательно) = таблица (для хука).
 invnet_fw_assert_all() {
+  invnet_fw_assert_hs "$1"
   for _d in $(invnet_active_devs); do invnet_fw_assert_dev "$_d" "$1"; done
   invnet_fw_assert_wanpol "$1"
   invnet_fw_assert_directroutes "$1"

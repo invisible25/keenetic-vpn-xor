@@ -60,7 +60,7 @@ if [ "$ANS" = "y" ] || [ "$ANS" = "Y" ]; then
     /opt/etc/openvpn/invnet-wan-policy.conf \
     /opt/etc/openvpn/invnet-domains.conf \
     /opt/etc/openvpn/invnet-autostart.conf \
-    2>/dev/null
+    2>/dev/null || [ -s "$DEST/vpn-xor-userdata.tar.gz" ]   # какого-то файла ещё нет — остальные упакованы
   echo "[+] Пользовательские данные включены (профили, маршруты, выбранные устройства)"
 fi
 

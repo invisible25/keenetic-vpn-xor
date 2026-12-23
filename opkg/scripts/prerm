@@ -24,7 +24,7 @@ for s in S40invnet-pingcheck S41invnet-sched S31invnet-web; do
   /opt/etc/init.d/$s stop >/dev/null 2>&1
 done
 [ -x /opt/sbin/invnetctl ] && /opt/sbin/invnetctl stopall >/dev/null 2>&1
-# исключения подключённых сетей (prio 25 / table 250) не привязаны к туннелям — снимаем отдельно
+# исключения подключённых сетей (prio 25 / table 250) и копия запретов Keenetic не привязаны к туннелям — снимаем отдельно
 [ -x /opt/sbin/invnetctl ] && /opt/sbin/invnetctl localnets-clear >/dev/null 2>&1
 # правила «Сервисы и домены» и их группы в Keenetic
 # второй заход — если первый не дождался общего лока

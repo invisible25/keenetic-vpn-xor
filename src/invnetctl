@@ -98,6 +98,14 @@ wan_gw() {
   _w=$1
   _gw=$(ip -4 route show dev "$_w" 2>/dev/null | sed -n 's/.*[[:space:]]via[[:space:]]\([0-9.]\{1,\}\).*/\1/p' | head -1)
   [ -z "$_gw" ] && _gw=$(ip -4 route show table main 2>/dev/null | sed -n "s|.*via[[:space:]]\([0-9.]\{1,\}\)[[:space:]]dev[[:space:]]$_w\([[:space:]].*\)\?\$|\1|p" | head -1)
+  # Второго Ethernet-WAN в main нет, но он есть в таблицах прошивки (политики — от 4096). RCI его шлюз
+  # отдаёт не всегда (KeeneticOS 5: null), и в таблицу канала попадал default без via — интернета не было.
+  # У p2p-каналов (ovpn_br*, nwg*) прошивка пишет «шлюзом» собственный адрес — их пропускаем.
+  if [ -z "$_gw" ] && _fl=$(cat "/sys/class/net/$_w/flags" 2>/dev/null) && [ $((_fl & 16)) -eq 0 ]; then
+    _gw=$(ip -4 route show table all 2>/dev/null | awk -v w="$_w" '$1 == "default" { v = d = t = ""
+      for (i = 2; i < NF; i++) { if ($i == "via") v = $(i+1); if ($i == "dev") d = $(i+1); if ($i == "table") t = $(i+1) }
+      if (d == w && v != "" && t + 0 >= 4096) { print v; exit } }')
+  fi
   # Шлюз ВТОРИЧНОГО Ethernet-WAN может отсутствовать в main-таблице (default там
   # держит основной канал). NDM знает шлюз — спросим у RCI по адресу интерфейса, но
   # curl дорог в тике S40 → КЭШИРУЕМ результат ($RUN/gw.<wan>) и читаем кэш до curl.
@@ -919,6 +927,7 @@ apply() {
   apply_routes
   apply_wan_policy
   apply_domains    # prio 38: сервисы и домены — раньше маршрутов по IP и привязки устройств
+  DOM_DEDUP=1; invnet_fw_assert_hs 2>/dev/null   # запреты и расписания Keenetic на входе в туннели
   invnet_fw_assert_wanpol 2>/dev/null         # NAT/FORWARD для LAN→WAN-канал
   invnet_fw_assert_directroutes 2>/dev/null   # NAT/FORWARD для прямых маршрутов-исключений
   rpf_restore_unused                          # вернуть rp_filter неиспользуемым каналам
@@ -1080,7 +1089,7 @@ case "$1" in
   reconcile) reconcile ;;
   apply)     apply ;;
   stopall)   stopall ;;
-  localnets-clear) unapply_localnets ;;
+  localnets-clear) unapply_localnets; invnet_fw_remove_hs ;;
   domains-clear) unapply_domains ;;
   status)    status_json ;;
   schedule-tick) schedule_tick ;;

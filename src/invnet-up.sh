@@ -16,6 +16,7 @@ ip route replace blackhole default table "$TABLE" metric 9999 2>/dev/null  # kil
 
 # NAT + forward + MSS clamp — через общую библиотеку. Тот же набор правил
 # переставляет хук /opt/etc/ndm/netfilter.d/50-invnet.sh после перестроек NDM.
+invnet_fw_assert_hs          # запреты Keenetic — раньше, чем откроется туннель
 invnet_fw_assert_dev "$DEV"
 
 # разложить ip rule (devices/routes) — асинхронно, чтобы не блокировать openvpn
