@@ -167,7 +167,7 @@
   --ease:cubic-bezier(.22,1,.36,1);
   --elev-1:none;
   --elev-2:0 12px 32px -12px var(--shadow);   /* только у того, что парит: меню, модалка, тост */
-  --float:color-mix(in srgb,var(--bg) 88%,var(--ink) 7%);   /* непрозрачная подложка всплывающего */
+  --float:color-mix(in srgb,var(--bg) 93%,var(--ink) 7%);   /* непрозрачная подложка всплывающего */
 }
 
 /* ════════════════════════════ БАЗА ════════════════════════════ */
@@ -279,7 +279,7 @@ main{min-width:0}
   .subtab{min-height:44px}
   .foldall{display:none}
 }
-.card.subhide{display:none!important}
+.subhide{display:none!important}
 .view[data-subs] .card[data-sub]:not(.subhide)+.card[data-sub]:not(.subhide){margin-top:14px}
 
 /* ════════ счётчики в меню ════════ */
@@ -769,6 +769,56 @@ textarea.input{font-family:var(--f-mono);font-size:.8125rem;min-height:150px;res
 .krow .kl{flex:1;min-width:0;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .krow .kex{font:600 .75rem var(--f-text);color:var(--ok)}
 
+/* сервисы и домены */
+.dom-add{display:flex;gap:10px;flex-wrap:wrap}
+.dom-note{margin-top:14px;font-size:var(--t-sm);color:var(--ink2)}
+.dom-note summary{cursor:pointer;color:var(--ink2);width:fit-content;border-radius:6px}
+.dom-note summary:hover{color:var(--ink)}
+.dom-note p{margin-top:8px;max-width:70ch}
+.domrow{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(190px,240px) auto auto;align-items:center;gap:8px 11px;
+  padding:11px 13px;border-radius:var(--r-md);border:1px solid var(--hairline);background:var(--glass-soft)}
+.domrow .di{min-width:0}
+.domrow .dn{font-weight:600;font-size:var(--t-md);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.domrow .ds{font-size:var(--t-sm);color:var(--ink2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.domrow .ds.bad{color:var(--bad);white-space:normal}
+.domrow .ds.warn{color:var(--warn);white-space:normal}
+.domrow.off .dn,.domrow.off .ds{color:var(--muted)}
+.domrow .xsel{width:100%;max-width:none;min-width:0}
+.dom-modal{width:min(620px,94vw)}
+.dom-search{width:100%;margin-bottom:12px}
+.dom-cat-list{max-height:min(46dvh,430px);overflow:auto;margin-bottom:14px;padding-right:4px;overscroll-behavior:contain}
+.dom-grp{font-size:var(--t-sm);font-weight:600;color:var(--ink2);margin:14px 0 7px}
+.dom-grp:first-child{margin-top:0}
+.dom-items{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.dom-it{display:flex;align-items:center;gap:11px;min-width:0;min-height:44px;padding:7px 12px;border-radius:var(--r-sm);
+  border:1px solid var(--hairline);cursor:pointer}
+.dom-it:hover{border-color:var(--hairline-hi)}
+.dom-it:has(input:checked){border-color:color-mix(in srgb,var(--accent) 70%,transparent);
+  background:color-mix(in srgb,var(--accent) 9%,var(--glass-soft))}
+.dom-it:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:1px}
+.dom-it input{width:17px;height:17px;margin:0;flex:none;accent-color:var(--accent);cursor:pointer}
+.dom-it span{min-width:0;flex:1}
+.dom-it b{display:block;font-weight:600;font-size:var(--t-sm);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dom-it small{display:block;font-size:var(--t-xs);color:var(--ink2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dom-it.have{cursor:default;opacity:.6}
+.dom-form{display:flex;flex-direction:column;gap:14px}
+.dom-form textarea{min-height:150px;font:500 .875rem var(--f-mono)}
+.dom-msg{margin:6px 0 0}
+.dom-msg.bad{color:var(--bad)}
+@media(max-width:640px){
+  .domrow{grid-template-columns:auto minmax(0,1fr) auto auto}
+  .domrow .xsel{grid-column:1/-1;grid-row:2}
+  .dom-items{grid-template-columns:1fr}
+  .dom-add .btn{flex:1 1 100%;justify-content:center}
+}
+@media(max-width:600px){
+  .dom-modal{width:100vw}
+  .dom-cat-list{max-height:38dvh}
+  .dom-modal .mfoot .grow{display:none}
+  .dom-modal .mfoot .rbulk-n{flex:1 1 100%}
+  .dom-modal .mfoot .btn{flex:1;justify-content:center}
+}
+
 /* ════════════════════════════ ЖУРНАЛ ════════════════════════════ */
 .logtools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
 .logtools .chk{display:inline-flex;align-items:center;gap:8px;font-size:var(--t-sm);
@@ -1166,6 +1216,7 @@ textarea.input{font-family:var(--f-mono);font-size:.8125rem;min-height:150px;res
     <!-- ════════════════ ВИД: МАРШРУТЫ ════════════════ -->
     <section class="view" data-view="routes">
       <div class="vhead"><h2>Маршруты</h2><span class="count" id="routes-count"></span></div>
+      <div data-sub="ip" data-sub-label="По IP-адресам">
       <div class="card glass" style="margin-bottom:14px">
         <h3>Добавить CIDR-маршрут в VPN</h3>
         <div class="raddf">
@@ -1198,6 +1249,23 @@ textarea.input{font-family:var(--f-mono);font-size:.8125rem;min-height:150px;res
         </div>
       </div>
       <div class="dlist" id="routes-list"><div class="skel"></div></div>
+      </div>
+      <div data-sub="domains" data-sub-label="Сервисы и домены">
+        <div class="card glass" style="margin-bottom:14px">
+          <h3>Направить сервис или сайт</h3>
+          <div class="hint">Выберите сервис и подключение, через которое он должен работать. IP-адреса роутер узнаёт сам,
+            когда устройства открывают эти сайты. Если адрес есть и здесь, и в маршрутах по IP, действует правило отсюда.</div>
+          <div class="dom-add">
+            <button class="btn primary" id="dom-pick"><svg><use href="#ic-add"/></svg>Выбрать сервисы</button>
+            <button class="btn" id="dom-own"><svg><use href="#ic-edit"/></svg>Указать свои домены</button>
+          </div>
+          <details class="dom-note"><summary>Если правило не срабатывает</summary>
+            <p>Устройство должно получать DNS от роутера. Выключите «Безопасный DNS» в браузере и «Частный DNS» на телефоне:
+              с ними роутер не видит, какие сайты открываются. После добавления правила перезапустите приложение или вкладку.</p>
+            <p>Если роутер долго не принимает список доменов, проверьте его прошивку: нужна KeeneticOS 5 или новее.</p></details>
+        </div>
+        <div class="dlist" id="dom-list"><div class="skel"></div></div>
+      </div>
     </section>
 
     <!-- ════════════════ ВИД: ДИАГНОСТИКА ════════════════ -->
@@ -1371,6 +1439,46 @@ textarea.input{font-family:var(--f-mono);font-size:.8125rem;min-height:150px;res
   </div>
 </div>
 
+<!-- ════════════════ СЕРВИСЫ: КАТАЛОГ ════════════════ -->
+<div class="modal-overlay" id="dom-cat-overlay" aria-hidden="true">
+  <div class="modal glass dom-modal" id="dom-cat" role="dialog" aria-modal="true" aria-labelledby="dom-cat-title">
+    <div class="mhead"><h3 id="dom-cat-title">Выбор сервисов</h3>
+      <button class="icobtn" data-domclose aria-label="Закрыть"><svg><use href="#ic-x"/></svg></button></div>
+    <div class="vsearch dom-search"><svg><use href="#ic-search"/></svg>
+      <input class="input" id="dom-cat-q" type="search" placeholder="Название или домен" autocomplete="off" aria-label="Поиск сервиса"></div>
+    <div class="dom-cat-list" id="dom-cat-list"></div>
+    <div class="field"><label for="dom-cat-target">Направить через</label>
+      <select class="input" id="dom-cat-target" aria-label="Направить через"></select></div>
+    <div class="mfoot"><span class="rbulk-n" id="dom-cat-n" aria-live="polite">Ничего не выбрано</span><span class="grow"></span>
+      <button class="btn" data-domclose>Отмена</button>
+      <button class="btn primary" id="dom-cat-add" disabled><svg><use href="#ic-check"/></svg>Добавить</button></div>
+  </div>
+</div>
+
+<!-- ════════════════ СЕРВИСЫ: ПРАВИЛО ════════════════ -->
+<div class="modal-overlay" id="dom-ed-overlay" aria-hidden="true">
+  <div class="modal glass dom-modal" id="dom-ed" role="dialog" aria-modal="true" aria-labelledby="dom-ed-title">
+    <div class="mhead"><h3 id="dom-ed-title">Свои домены</h3>
+      <button class="icobtn" data-domclose aria-label="Закрыть"><svg><use href="#ic-x"/></svg></button></div>
+    <div class="dom-form">
+      <div class="field"><label for="dom-ed-name">Название</label>
+        <input class="input" id="dom-ed-name" maxlength="40" autocomplete="off" placeholder="Например, «Банк»"></div>
+      <div class="field"><label for="dom-ed-list">Домены, по одному в строке</label>
+        <textarea class="input" id="dom-ed-list" spellcheck="false" autocapitalize="off" placeholder="example.ru" aria-describedby="dom-ed-msg"></textarea>
+        <div class="hint dom-msg" id="dom-ed-msg" aria-live="polite"></div></div>
+      <div class="field"><label for="dom-ed-target">Направить через</label>
+        <select class="input" id="dom-ed-target" aria-label="Направить через"></select></div>
+      <div class="field"><label for="dom-ed-down">Если это подключение не работает</label>
+        <select class="input" id="dom-ed-down" aria-label="Если это подключение не работает">
+          <option value="block">Остановить: сервис не откроется</option>
+          <option value="pass">Пустить обычным путём</option></select></div>
+    </div>
+    <div class="mfoot"><span class="grow"></span>
+      <button class="btn" data-domclose>Отмена</button>
+      <button class="btn primary" id="dom-ed-save"><svg><use href="#ic-check"/></svg>Сохранить</button></div>
+  </div>
+</div>
+
 <!-- ════════════════ МОДАЛКА-ПОДТВЕРЖДЕНИЕ ════════════════ -->
 <div class="modal-overlay" id="confirm-overlay" aria-hidden="true">
   <div class="modal glass" id="confirm-box" role="alertdialog" aria-modal="true" aria-labelledby="confirm-text"
@@ -1435,6 +1543,12 @@ function fmtRate(bps){ bps=+bps||0;
     {cidr:'217.174.224.0/20',comment:'Turkmentelecom-2',enabled:true},
     {cidr:'8.8.8.8/32',      comment:'Google DNS',enabled:false,direct:true,wan:'eth3'}
   ];
+  let DOMAINS=[
+    {id:'d1',name:'ВКонтакте',svc:'vk',domains:['vk.com','vk.ru','vk.me','vk.cc','vkvideo.ru','userapi.com','vkuser.net'],target:'p:Helsinki',down:'block',enabled:true,ips:41},
+    {id:'d2',name:'Okko',svc:'okko',domains:['okko.tv','okko.sport','okkoapi.tv','playfamily.ru'],target:'w:ppp0',down:'block',enabled:true,ips:9},
+    {id:'d3',name:'ЮMoney',svc:'yoomoney',domains:['yoomoney.ru','yookassa.ru','yoomoney.com'],target:'p:Frankfurt',down:'block',enabled:true,ips:6},
+    {id:'d4',name:'Рабочие сайты',svc:'',domains:['example.ru','example.org'],target:'w:eth3',down:'pass',enabled:false,ips:0}
+  ], domSeq=5;
   const KEEN=[
     {cidr:'172.16.10.0/24',gateway:'192.168.1.1',interface:'EthernetWan',interface_label:'KWRT',metric:'0',comment:'office',existing:false},
     {cidr:'10.140.0.0/16', gateway:'',interface:'ISP',interface_label:'Turkmentelecom',metric:'0',comment:'',existing:true}
@@ -1517,6 +1631,17 @@ function fmtRate(bps){ bps=+bps||0;
         }
         return J(ROUTES);
       case 'keenetic-routes': return J(KEEN);
+      case 'domains':
+        if(opt&&opt.method==='POST'){
+          const f=new URLSearchParams(body), act=f.get('action'), r=DOMAINS.find(x=>x.id===f.get('id'));
+          if(act==='add') JSON.parse(f.get('data')).forEach(x=>DOMAINS.push({...x,id:'d'+domSeq++,enabled:true,ips:0}));
+          else if(!r) return J({error:'правило не найдено'});
+          else if(act==='set') r.enabled=f.get('on')==='1';
+          else if(act==='target') r.target=f.get('target');
+          else if(act==='edit') Object.assign(r,JSON.parse(f.get('data')));
+          else if(act==='del') DOMAINS=DOMAINS.filter(x=>x!==r);
+        }
+        return J(DOMAINS);
       case 'schedule':
         if(opt&&opt.method==='POST'){ try{SCHED[q.profile]=JSON.parse(body)}catch(e){} return J({ok:true}); }
         return J(SCHED[q.profile]||{enabled:false,actions:[]});
@@ -1948,7 +2073,7 @@ function toggleXsel(wrap){
   }
 }
 // объявлено здесь, а не рядом с renderRoutes: closeAllXsel читает флаг и стоит в файле выше
-let ROUTES_PENDING=false;
+let ROUTES_PENDING=false, DOM_PENDING=false;
 function closeAllXsel(){ $$('.xsel.open').forEach(w=>{ w.classList.remove('open','up');
   w._btn.setAttribute('aria-expanded','false');
   w._pop.querySelectorAll('.hl').forEach(o=>o.classList.remove('hl'));
@@ -1956,6 +2081,7 @@ function closeAllXsel(){ $$('.xsel.open').forEach(w=>{ w.classList.remove('open'
 });
   // и перерисовку маршрутов, отложенную на время раскрытого списка
   if(ROUTES_PENDING && typeof renderRoutes==='function') renderRoutes();
+  if(DOM_PENDING && typeof renderDomains==='function') renderDomains();
 }
 function pickXsel(wrap,val){
   const sel=wrap.querySelector('select');
@@ -2157,6 +2283,7 @@ async function loadProfiles(){
   if(sig===PROFILES_SIG) return;
   PROFILES_SIG=sig; STATE.profiles=arr;
   renderAllOverview(); updNavCounts(); renderKpis();
+  if(DOMS.length) renderDomains();   // состояние правил зависит от туннелей
   ensureXorFlags();
 }
 function renderAllOverview(){
@@ -2816,7 +2943,9 @@ $('#m-save').addEventListener('click',async()=>{
 async function deleteProfile(name,fromModal){
   const p=STATE.profiles.find(x=>x.name===name);
   if(p&&(p.running||p.enabled)) return toast('Сначала выключите туннель','error');
-  if(!await confirmModal('Удалить профиль «'+name+'»? Файл .ovpn будет стёрт.')) return;
+  // правила доменов на этот профиль: предупредить, что сервисы встанут
+  const used=DOMS.filter(r=>r.enabled&&r.target==='p:'+name).map(r=>r.name);
+  if(!await confirmModal('Удалить профиль «'+name+'»? Файл .ovpn будет стёрт.'+(used.length?' Через него направлены: '+used.slice(0,5).join(', ')+(used.length>5?' и ещё '+(used.length-5):'')+'. Выберите для них другое подключение в «Маршрутах».':''))) return;
   try{
     const r=await API.text('delete-profile',{name});
     toast(r.trim()||'Профиль удалён','ok');
@@ -3155,10 +3284,7 @@ function renderRoutes(){
   ROUTES_PENDING=false;
   // выбор строк, которых больше нет (удалены здесь или в другой вкладке), не должен висеть в счётчике
   for(const c of ROUTES_SEL) if(!ROUTES_ARR.some(r=>r.cidr===c)) ROUTES_SEL.delete(c);
-  { const n=ROUTES_ARR.length, dn=ROUTES_ARR.filter(r=>r.direct).length;
-    $('#routes-count').textContent=n
-      ? n+' '+plural(n,['маршрут','маршрута','маршрутов'])+' · через VPN '+(n-dn)+' · напрямую '+dn : '';
-    ROUTES_N=n; updNavCounts(); }
+  updRoutesCount(); ROUTES_N=ROUTES_ARR.length; updNavCounts();
   // i — индекс в полном ROUTES_ARR, а не в отфильтрованном: по нему работают одиночные действия
   const rows=ROUTES_ARR.map((r,i)=>({r,i})).filter(x=>routeMatches(x.r));
   $('#routes-list').innerHTML=rows.length?rows.map(({r,i})=>{
@@ -3240,6 +3366,14 @@ $('#routes-bulk-del').addEventListener('click',async()=>{
 $('#routes-bulk-clear').addEventListener('click',()=>{
   ROUTES_SEL.clear(); ROUTES_ANCHOR=null; syncRouteRows(); updateRoutesBulk();
 });
+// строка под заголовком — про открытую подвкладку
+function updRoutesCount(){
+  const dom=SUB_CUR.routes==='domains', list=dom?DOMS:ROUTES_ARR, n=list.length;
+  const dn=ROUTES_ARR.filter(r=>r.direct).length;
+  $('#routes-count').textContent=!n?''
+    :dom?n+' '+plural(n,['правило','правила','правил'])+' · включено '+DOMS.filter(r=>r.enabled).length
+    :n+' '+plural(n,['маршрут','маршрута','маршрутов'])+' · через VPN '+(n-dn)+' · напрямую '+dn;
+}
 async function loadRoutes(){
   try{ ROUTES_ARR=await API.json('routes'); renderRoutes(); }
   catch(e){ $('#routes-list').innerHTML='<div class="card glass"><div class="empty">'+
@@ -3367,7 +3501,243 @@ $('#bat-file').addEventListener('change',async e=>{
   if(!items.length) return toast('Не найдено строк «route add … mask …»','error');
   renderRouteImportPreview(items);
 });
-ON_ENTER.routes=async()=>{ if(!STATE.wans.length) await loadWans(); loadRoutes(); };
+/* ════════════════════════════ СЕРВИСЫ И ДОМЕНЫ ════════════════════════════ */
+// Каталог: корневые домены, поддомены входят сами. Только домены, принадлежащие самому сервису:
+// общие CDN (cloudfront.net, akamaized.net, googleapis.com) увели бы за собой чужие сайты.
+// Источник большей части — v2fly/domain-list-community (MIT), остальное проверено вручную.
+const DOM_CAT=[
+  ['Соцсети и общение',[
+    ['vk','ВКонтакте','vk.com vk.ru vk.me vk.cc vkvideo.ru vkontakte.ru userapi.com vkuser.net vkuservideo.net vkuseraudio.net vk-cdn.net cdn-vk.ru vk-portal.net'],
+    ['ok','Одноклассники','ok.ru ok.me odnoklassniki.ru odkl.ru okcdn.ru apiok.ru mycdn.me'],
+    ['telegram','Telegram','telegram.org t.me telegram.me telegram.dog telegra.ph tdesktop.com telesco.pe tg.dev cdn-telegram.org telegram-cdn.org'],
+    ['whatsapp','WhatsApp','whatsapp.com whatsapp.net wa.me'],
+    ['instagram','Instagram','instagram.com cdninstagram.com ig.me'],
+    ['tiktok','TikTok','tiktok.com tiktokv.com tiktokcdn.com tiktokcdn-eu.com tiktokcdn-us.com ttwstatic.com musical.ly muscdn.com'],
+    ['discord','Discord','discord.com discord.gg discord.media discordapp.com discordapp.net discordcdn.com']]],
+  ['Кино и видео',[
+    ['kinopoisk','Кинопоиск','kinopoisk.ru kp.yandex.net'],
+    ['ivi','ivi','ivi.ru ivi.tv'],
+    ['okko','Okko','okko.tv okko.sport okkoapi.tv playfamily.ru'],
+    ['kion','KION','kion.ru'],
+    ['start','START','start.ru'],
+    ['wink','Wink','wink.ru'],
+    ['premier','Premier','premier.one rtbcdn.ru'],
+    ['rutube','Rutube','rutube.ru rutubelist.ru rtbcdn.ru rutube.sport'],
+    ['amediateka','Amediateka','amediateka.ru amediateka.tech'],
+    ['smotrim','Смотрим','smotrim.ru'],
+    ['youtube','YouTube','youtube.com youtu.be youtube-nocookie.com ytimg.com ggpht.com googlevideo.com'],
+    ['netflix','Netflix','netflix.com netflix.net nflxext.com nflximg.net nflxso.net nflxvideo.net']]],
+  ['Покупки и услуги',[
+    ['ozon','Ozon','ozon.ru ozone.ru ozon.com ozon.kz ozon.by ozonusercontent.com'],
+    ['wb','Wildberries','wildberries.ru wb.ru wbstatic.net wbbasket.ru wb-basket.ru wbcontent.net'],
+    ['avito','Avito','avito.ru avito.st'],
+    ['gosuslugi','Госуслуги','gosuslugi.ru gu-st.ru'],
+    ['yoomoney','ЮMoney','yoomoney.ru yookassa.ru yoomoney.com']]],
+  ['Почта и поиск',[
+    ['yandex','Яндекс','yandex.ru ya.ru yandex.com yandex.net yastatic.net yandex.kz yandex.by yandex.uz yandex.tm'],
+    ['mailru','Mail.ru','mail.ru imgsmail.ru cdnmail.ru'],
+    ['chatgpt','ChatGPT','chatgpt.com openai.com oaistatic.com oaiusercontent.com sora.com']]],
+  ['Игры',[
+    ['tanki','Мир танков','tanki.su lesta.ru'],
+    ['steam','Steam','steampowered.com steamcommunity.com steamstatic.com steamcontent.com steamusercontent.com steamgames.com steamserver.net steam-chat.com']]]
+].map(([group,items])=>({group,items:items.map(([id,name,d])=>({id,name,domains:d.split(' ')}))}));
+const DOM_ALL=DOM_CAT.flatMap(g=>g.items);
+const nDom=n=>n+' '+plural(n,['домен','домена','доменов']);
+
+let DOMS=[];                 // [{id,name,svc,domains[],target,down,enabled,ips}]
+// Куда направить: «p:<профиль>» — VPN-профиль панели (по имени: номер туннеля плавает),
+// «w:<интерфейс>» — подключение роутера (провайдер, OpenVPN/WireGuard самого Keenetic).
+function domTarget(v){
+  const k=(v||'').slice(0,2), id=(v||'').slice(2);
+  if(k==='p:'){ const p=STATE.profiles.find(x=>x.name===id);
+    return {label:id,ok:p?p.running:!STATE.profiles.length}; }   // список ещё не загружен — не пугаем обрывом
+  const w=STATE.wans.find(x=>x.iface===id);
+  return {label:w?w.label:id,ok:w?w.connected!==false:!STATE.wans.length};
+}
+function domTargetOpts(cur){
+  const known=[...STATE.profiles.map(p=>'p:'+p.name),...STATE.wans.filter(w=>w.iface).map(w=>'w:'+w.iface)];
+  return (cur&&!known.includes(cur)?'<option value="'+esc(cur)+'" selected>'+esc(cur.slice(2))+' · не найдено</option>':'')+
+    (STATE.profiles.length?'<optgroup label="VPN-профили панели">'+STATE.profiles.map(p=>
+      '<option value="'+esc('p:'+p.name)+'"'+(cur==='p:'+p.name?' selected':'')+'>'+esc(p.name)+(p.running?'':' · выключен')+'</option>').join('')+'</optgroup>':'')+
+    '<optgroup label="Подключения роутера">'+STATE.wans.map(w=>wanOpt(w,'w:'+w.iface,w.label||w.iface,cur==='w:'+w.iface)).join('')+'</optgroup>';
+}
+function domDefaultTarget(){
+  const p=STATE.profiles.find(x=>x.running); if(p) return 'p:'+p.name;
+  const w=STATE.wans.find(x=>x.iface&&x.connected!==false); return w?'w:'+w.iface:'';
+}
+function domState(r){
+  if(!r.enabled) return ['',nDom(r.domains.length)+' · выключено'];
+  const t=domTarget(r.target);
+  if(r.ips===null) return ['bad','Роутер пока не принял список доменов'];
+  if(!t.ok) return r.down==='pass'
+    ? ['warn','«'+t.label+'» не работает, сервис идёт обычным путём']
+    : ['bad','«'+t.label+'» не работает, сервис остановлен'];
+  return ['',nDom(r.domains.length)+' · '+(r.ips?r.ips+' '+plural(r.ips,['адрес','адреса','адресов']):'адресов пока нет')];
+}
+function renderDomains(){
+  const box=$('#dom-list');
+  if(box.querySelector('.xsel.open')){ DOM_PENDING=true; return; }   // раскрытый список не сносим, как в маршрутах
+  DOM_PENDING=false; updRoutesCount(); updNavCounts();
+  box.innerHTML=DOMS.length?DOMS.map(r=>{
+    const [cls,txt]=domState(r), id=esc(r.id), nm=esc(r.name);
+    return '<div class="domrow'+(r.enabled?'':' off')+'" data-id="'+id+'">'+
+      '<button class="tgl'+(r.enabled?' on':'')+'" data-domtgl role="switch" aria-checked="'+!!r.enabled+'" aria-label="'+nm+'"></button>'+
+      '<div class="di"><div class="dn">'+nm+'</div><div class="ds '+cls+'" title="'+esc(r.domains.join(', '))+'">'+esc(txt)+'</div></div>'+
+      '<select data-domdir aria-label="Подключение для «'+nm+'»">'+domTargetOpts(r.target)+'</select>'+
+      '<button class="icobtn" data-domedit title="Изменить" aria-label="Изменить «'+nm+'»"><svg><use href="#ic-edit"/></svg></button>'+
+      '<button class="icobtn del" data-domdel title="Удалить" aria-label="Удалить «'+nm+'»"><svg><use href="#ic-trash"/></svg></button></div>';
+  }).join('')
+  : '<div class="card glass"><div class="empty"><svg><use href="#ic-globe"/></svg>'+
+    '<b>Правил пока нет</b><span>выберите сервис, например ВКонтакте или Okko, и подключение для него</span></div></div>';
+  box.querySelectorAll('select').forEach(s=>enhanceSelect(s,{compact:true}));
+}
+async function domPost(action,params){
+  try{
+    const body='action='+action+Object.entries(params||{}).map(([k,v])=>'&'+k+'='+encodeURIComponent(v)).join('');
+    const r=await API.post('domains',null,body,ROUTES_TIMEOUT).then(x=>x.json());
+    if(!Array.isArray(r)) throw new Error((r||{}).error||'роутер ответил неожиданно');
+    DOMS=r; renderDomains(); return true;
+  }catch(e){
+    const slow=e&&(e.name==='TimeoutError'||e.name==='AbortError');
+    toast(slow?'Роутер отвечает долго, показано фактическое состояние':'Не сохранено: '+(e.message||'ошибка'),'error');
+    loadDomains(); return false;
+  }
+}
+async function loadDomains(){
+  try{ const r=await API.json('domains'); if(!Array.isArray(r)) throw 0; DOMS=r; renderDomains(); }
+  catch(e){ $('#dom-list').innerHTML='<div class="card glass"><div class="empty"><svg><use href="#ic-alert"/></svg>'+
+    '<b>Не удалось загрузить</b><span>обновите страницу</span></div></div>'; }
+}
+$('#dom-list').addEventListener('click',e=>{
+  const row=e.target.closest('.domrow'); if(!row) return;
+  const r=DOMS.find(x=>x.id===row.dataset.id); if(!r) return;
+  const tgl=e.target.closest('[data-domtgl]');
+  if(tgl){
+    if(tgl.classList.contains('busy')) return;
+    tgl.classList.add('busy'); tgl.classList.toggle('on',!r.enabled);
+    domPost('set',{id:r.id,on:r.enabled?0:1}).then(()=>domFocus(r.id,'[data-domtgl]'));
+  }
+  else if(e.target.closest('[data-domedit]')) openDomEditor(r);
+  else if(e.target.closest('[data-domdel]'))
+    confirmModal('Удалить правило «'+r.name+'»? Сервис пойдёт обычным путём.').then(ok=>{ if(ok) domPost('del',{id:r.id}).then(k=>{ if(k) toast('Удалено: '+r.name,'ok'); }); });
+});
+// список перерисован целиком — вернуть фокус туда, где он был, иначе клавиатура теряет место
+function domFocus(id,sel){ const el=$$('.domrow').find(x=>x.dataset.id===id); const b=el&&el.querySelector(sel); if(b&&document.activeElement===document.body) b.focus(); }
+$('#dom-list').addEventListener('change',e=>{
+  const s=e.target.closest('[data-domdir]'); if(!s) return;
+  const r=DOMS.find(x=>x.id===s.closest('.domrow').dataset.id); if(!r) return;
+  const to=s.value;
+  domPost('target',{id:r.id,target:to}).then(ok=>{ if(ok) toast(r.name+' → '+domTarget(to).label,'ok'); domFocus(r.id,'.xsel button'); });
+});
+
+/* окна: каталог и правило */
+let DOM_DLG=null, DOM_RETURN=null, DOM_EDIT=null, DOM_OPEN_N=0;   // DOM_OPEN_N — номер открытия окна
+const DOM_SEL=new Set();
+function domOpen(name,focus){
+  DOM_DLG=name; DOM_OPEN_N++; DOM_RETURN=document.activeElement;
+  const ov=$('#'+name+'-overlay'); ov.classList.add('open'); ov.setAttribute('aria-hidden','false');
+  document.querySelector('.app').setAttribute('inert','');
+  trapFocus($('#'+name)); $(focus).focus();
+}
+function domClose(n){
+  if(!DOM_DLG||n&&n!==DOM_OPEN_N) return;   // ответ пришёл, а окно уже закрыли и открыли заново
+  closeAllXsel();
+  const ov=$('#'+DOM_DLG+'-overlay'); releaseFocus($('#'+DOM_DLG)); DOM_DLG=null;
+  ov.classList.remove('open'); ov.setAttribute('aria-hidden','true');
+  document.querySelector('.app').removeAttribute('inert');
+  if(DOM_RETURN&&DOM_RETURN.isConnected) DOM_RETURN.focus();
+  DOM_RETURN=null;
+}
+$$('[data-domclose]').forEach(b=>b.addEventListener('click',()=>domClose()));
+['dom-cat','dom-ed'].forEach(n=>$('#'+n+'-overlay').addEventListener('click',e=>{
+  if(e.target.id!==n+'-overlay') return;
+  if(document.querySelector('.xsel.open')){ closeAllXsel(); return; }
+  if(n==='dom-ed') return;              // правка теряется от случайного клика мимо окна
+  domClose();
+}));
+document.addEventListener('keydown',e=>{
+  if(e.key!=='Escape'||!DOM_DLG) return;
+  if(document.querySelector('.xsel.open')){ closeAllXsel(); return; }
+  domClose();
+});
+function renderDomCat(){
+  const q=$('#dom-cat-q').value.trim().toLowerCase(), have=new Set(DOMS.map(r=>r.svc).filter(Boolean));
+  const html=DOM_CAT.map(g=>{
+    const it=g.items.filter(s=>!q||s.name.toLowerCase().includes(q)||s.id.includes(q)||s.domains.some(d=>d.includes(q)));
+    return it.length?'<div class="dom-grp">'+esc(g.group)+'</div><div class="dom-items">'+it.map(s=>{
+      const h=have.has(s.id);
+      return '<label class="dom-it'+(h?' have':'')+'"><input type="checkbox" value="'+s.id+'"'+(h?' disabled':DOM_SEL.has(s.id)?' checked':'')+'>'+
+        '<span><b>'+esc(s.name)+'</b><small>'+(h?'уже добавлен':esc(s.domains.join(', ')))+'</small></span></label>';
+    }).join('')+'</div>':'';
+  }).join('');
+  $('#dom-cat-list').innerHTML=html||'<div class="empty"><svg><use href="#ic-search"/></svg><b>Такого сервиса в списке нет</b>'+
+    '<span>добавьте его через «Указать свои домены»</span></div>';
+}
+function domCatCount(){
+  const n=DOM_SEL.size, hid=[...DOM_SEL].filter(id=>!$('#dom-cat-list input[value="'+id+'"]')).length;   // не видны из-за поиска
+  $('#dom-cat-n').textContent=n?'Выбрано: '+n+(hid?', не видно в поиске: '+hid:''):'Ничего не выбрано';
+  $('#dom-cat-add').disabled=!n||!$('#dom-cat-target').value;
+}
+$('#dom-pick').addEventListener('click',()=>{
+  DOM_SEL.clear(); $('#dom-cat-q').value='';
+  const t=$('#dom-cat-target'); t.innerHTML=domTargetOpts(domDefaultTarget()); enhanceSelect(t);
+  renderDomCat(); domCatCount(); domOpen('dom-cat','#dom-cat-q');
+});
+$('#dom-cat-q').addEventListener('input',()=>{ renderDomCat(); domCatCount(); });
+$('#dom-cat-target').addEventListener('change',domCatCount);
+$('#dom-cat-list').addEventListener('change',e=>{ e.target.checked?DOM_SEL.add(e.target.value):DOM_SEL.delete(e.target.value); domCatCount(); });
+$('#dom-cat-add').addEventListener('click',async()=>{
+  const target=$('#dom-cat-target').value, btn=$('#dom-cat-add'), win=DOM_OPEN_N;
+  const data=DOM_ALL.filter(s=>DOM_SEL.has(s.id)).map(s=>({name:s.name,svc:s.id,domains:s.domains,target,down:'block'}));
+  btn.disabled=true;
+  const ok=await domPost('add',{data:JSON.stringify(data)});
+  if(ok){ domClose(win); toast((data.length===1?data[0].name:'Сервисов добавлено: '+data.length)+' → '+domTarget(target).label,'ok'); }
+  else domCatCount();
+});
+
+// Разбор списка: принимаем и вставленные ссылки. Кириллические домены браузер сам переводит в xn--.
+function parseDomains(text){
+  const ok=[], bad=[];
+  text.split(/[\s,;]+/).filter(Boolean).forEach(raw=>{
+    let h='';
+    try{ h=new URL(/^[a-z]+:\/\//i.test(raw)?raw:'http://'+raw.replace(/^\*?\./,'')).hostname.replace(/^www\./,'').replace(/\.$/,''); }catch(e){}
+    const good=h.length<=125&&!/^[\d.]+$/.test(h)&&/^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]*[a-z0-9]$/.test(h);
+    if(!good) bad.push(raw); else if(!ok.includes(h)) ok.push(h);
+  });
+  return {ok,bad};
+}
+function domEdCheck(final){
+  const {ok,bad}=parseDomains($('#dom-ed-list').value), m=$('#dom-ed-msg');
+  const show=final||bad.length&&/[\s,;]$/.test($('#dom-ed-list').value);
+  m.classList.toggle('bad',!!(show&&(bad.length||!ok.length))||ok.length>100);
+  m.textContent=show&&bad.length?(bad.every(x=>/^[\d.\/]+$/.test(x))?'IP-адреса добавляйте в «По IP-адресам»: ':'Не похоже на домен: ')+bad.slice(0,3).join(', ')+(bad.length>3?' и ещё '+(bad.length-3):'')
+    :final&&!ok.length?'Укажите хотя бы один домен'
+    :ok.length>100?'В одном правиле может быть не больше 100 доменов, сейчас '+ok.length
+    :ok.length?nDom(ok.length)+', поддомены входят сами':'Поддомены входят сами: example.ru включает и shop.example.ru';
+  return {ok,bad};
+}
+function openDomEditor(r){
+  DOM_EDIT=r||null;
+  $('#dom-ed-title').textContent=r?r.name:'Свои домены';
+  $('#dom-ed-name').value=r?r.name:'';
+  $('#dom-ed-list').value=r?r.domains.join('\n'):'';
+  const t=$('#dom-ed-target'); t.innerHTML=domTargetOpts(r?r.target:domDefaultTarget()); enhanceSelect(t);
+  const d=$('#dom-ed-down'); d.value=r&&r.down==='pass'?'pass':'block'; enhanceSelect(d);
+  domEdCheck(false); domOpen('dom-ed',r?'#dom-ed-list':'#dom-ed-name');
+}
+$('#dom-own').addEventListener('click',()=>openDomEditor(null));
+$('#dom-ed-list').addEventListener('input',()=>domEdCheck(false));
+$('#dom-ed-save').addEventListener('click',async()=>{
+  const {ok,bad}=domEdCheck(true);
+  if(bad.length||!ok.length||ok.length>100){ $('#dom-ed-list').focus(); return; }
+  const target=$('#dom-ed-target').value; if(!target) return toast('Выберите подключение','error');
+  const rule={name:$('#dom-ed-name').value.trim()||ok[0],svc:DOM_EDIT?DOM_EDIT.svc||'':'',domains:ok,target,down:$('#dom-ed-down').value};
+  const btn=$('#dom-ed-save'), win=DOM_OPEN_N; btn.disabled=true;
+  const done=DOM_EDIT?await domPost('edit',{id:DOM_EDIT.id,data:JSON.stringify(rule)}):await domPost('add',{data:JSON.stringify([rule])});
+  btn.disabled=false;
+  if(done){ domClose(win); toast('Сохранено: '+rule.name,'ok'); }
+});
+ON_ENTER.routes=async()=>{ await Promise.all([STATE.wans.length?0:loadWans(),STATE.profiles.length?0:loadProfiles()]); loadRoutes(); loadDomains(); };
 ON_ENTER.overview=()=>{ renderChart(); };  // буфер копился и вне «Обзора» — перерисовать при входе
 
 /* ════════════════════════════ ДИАГНОСТИКА ════════════════════════════ */
@@ -3790,7 +4160,7 @@ let SUB_CUR={};
 function initSubtabs(){
   try{ SUB_CUR=JSON.parse(localStorage.getItem(SUB_KEY)||'{}')||{}; }catch(e){ SUB_CUR={}; }
   $$('.view').forEach(v=>{
-    const view=v.dataset.view, cards=[...v.children].filter(c=>c.matches('.card[data-sub]'));
+    const view=v.dataset.view, cards=[...v.children].filter(c=>c.matches('[data-sub]'));
     if(!cards.length) return;
     const list=[];
     cards.forEach(c=>{ if(!list.some(x=>x.key===c.dataset.sub)) list.push({key:c.dataset.sub,label:c.dataset.subLabel||c.dataset.sub}); });
@@ -3834,18 +4204,18 @@ function showSub(view,key,user){
       if(!r.width) return;
       if(r.right>br.right-28) bar.scrollLeft+=r.right-br.right+28; else if(r.left<br.left) bar.scrollLeft-=br.left-r.left+8;
       bar._edge&&bar._edge(); }); });
-  [...v.children].filter(c=>c.matches('.card[data-sub]')).forEach(c=>c.classList.toggle('subhide',c.dataset.sub!==key));
-  updFoldAll(view);
+  [...v.children].filter(c=>c.matches('[data-sub]')).forEach(c=>c.classList.toggle('subhide',c.dataset.sub!==key));
+  updFoldAll(view); if(view==='routes') updRoutesCount();
   if(user&&view===CUR_TAB) history.replaceState(null,'','#/'+view+'/'+key);
 }
 function foldAll(view){
-  const cards=$$('.view[data-view="'+view+'"] .card.fold:not(.subhide)');
+  const cards=$$('.view[data-view="'+view+'"] .card.fold').filter(c=>!c.closest('.subhide'));
   const fold=cards.some(c=>!c.classList.contains('folded'));
   cards.forEach(c=>c._fold&&c._fold(fold)); updFoldAll(view);
 }
 function updFoldAll(view){
   const b=$('.view[data-view="'+view+'"] [data-foldall]'); if(!b) return;
-  const cards=$$('.view[data-view="'+view+'"] .card.fold:not(.subhide)');
+  const cards=$$('.view[data-view="'+view+'"] .card.fold').filter(c=>!c.closest('.subhide'));
   b.hidden=cards.length<2;   // одно окно сворачивается своим заголовком
   b.textContent=cards.some(c=>!c.classList.contains('folded'))?'Свернуть всё':'Развернуть всё';
 }
@@ -3943,13 +4313,14 @@ function updNavCounts(){
   const all=STATE.profiles.length, run=STATE.profiles.filter(p=>p.running).length;
   $('#nc-profiles').textContent=all?run+'/'+all:'';
   $('#nc-profiles').title=all?'работает '+run+' из '+all:'';
-  $('#nc-routes').textContent=ROUTES_N?ROUTES_N:'';
+  const nr=(ROUTES_N||0)+DOMS.length;
+  $('#nc-routes').textContent=nr||'';
   const bad=!!(REP_LAST&&REP_LAST.bad)||(STATE.watchdog&&STATE.watchdog!=='running');
   $('#nd-diag').classList.toggle('show',!!bad);
   $('#nd-diag').title=STATE.watchdog&&STATE.watchdog!=='running'?'Сторож туннелей остановлен':'Последняя проверка нашла ошибки';
   DIAG_BAD=!!bad; updMoreAlert();
   $('#tab-profiles').setAttribute('aria-label',all?'Профили, работает '+run+' из '+all:'Профили');
-  $('#tab-routes').setAttribute('aria-label',ROUTES_N?'Маршруты, '+ROUTES_N:'Маршруты');
+  $('#tab-routes').setAttribute('aria-label',nr?'Маршруты, '+nr:'Маршруты');
   $('#tab-diag').setAttribute('aria-label',bad?'Диагностика, '+$('#nd-diag').title.toLowerCase():'Диагностика');
 }
 function wdRestarts24(){
@@ -3980,6 +4351,7 @@ function renderKpis(){
 function fmtRate(v){ return fmtBytes(v||0)+'/с'; }
 async function primeCounters(){
   if(ROUTES_N===null){ try{ const r=await API.json('routes'); if(Array.isArray(r)&&ROUTES_N===null){ ROUTES_N=r.length; updNavCounts(); } }catch(e){} }
+  if(!DOMS.length){ try{ const r=await API.json('domains'); if(Array.isArray(r)&&!DOMS.length){ DOMS=r; updNavCounts(); } }catch(e){} }
   try{ const d=await API.json('update'); if(d&&d.available) notify('info','Доступна версия invnet '+d.available,'#/settings/update','upd:'+d.available); }catch(e){}
 }
 // ссылка из пункта проверки к месту, где это чинится

@@ -19,11 +19,14 @@
 
 # Настоящее удаление — останавливаем службы и туннели. Пользовательские данные
 # (профили, meta, конфиги, маршруты) НЕ трогаем — они не в манифесте пакета.
-[ -x /opt/sbin/invnetctl ] && /opt/sbin/invnetctl stopall >/dev/null 2>&1
-# исключения подключённых сетей (prio 25 / table 250) не привязаны к туннелям — снимаем отдельно
-[ -x /opt/sbin/invnetctl ] && /opt/sbin/invnetctl localnets-clear >/dev/null 2>&1
+# Службы первыми: сторож иначе успел бы поднять туннели и вернуть правила.
 for s in S40invnet-pingcheck S41invnet-sched S31invnet-web; do
   /opt/etc/init.d/$s stop >/dev/null 2>&1
 done
-
+[ -x /opt/sbin/invnetctl ] && /opt/sbin/invnetctl stopall >/dev/null 2>&1
+# исключения подключённых сетей (prio 25 / table 250) не привязаны к туннелям — снимаем отдельно
+[ -x /opt/sbin/invnetctl ] && /opt/sbin/invnetctl localnets-clear >/dev/null 2>&1
+# правила «Сервисы и домены» и их группы в Keenetic
+# второй заход — если первый не дождался общего лока
+[ -x /opt/sbin/invnetctl ] && { /opt/sbin/invnetctl domains-clear || /opt/sbin/invnetctl domains-clear; } >/dev/null 2>&1
 exit 0

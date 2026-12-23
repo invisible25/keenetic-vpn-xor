@@ -54,6 +54,22 @@ for m in "$META"/*.json; do
   [ -z "$PROB" ] && chk "p-$p" ok "Туннель $p работает" "tun_invnet$S, маршруты, защита от утечки и правила на месте" \
     || chk "p-$p" bad "Туннель $p работает с ошибками" "${PROB# }"
 done
+# ── сервисы и домены ──
+DF=/opt/etc/openvpn/invnet-domains.conf
+DN=$(jq '[.[] | select(.enabled)] | length' "$DF" 2>/dev/null)
+if [ "${DN:-0}" -gt 0 ]; then
+  SETS=$(ipset list -n 2>/dev/null)
+  LOST=$(jq -r '.[] | select(.enabled) | "\(.id) \(.name)"' "$DF" | while read -r i n; do
+    printf '%s\n' "$SETS" | grep -qxF "_NDM_OGDN_4@default:invnet-$i" || printf '%s, ' "$n"; done | tr -d '|')
+  if ! command -v ipset >/dev/null 2>&1; then chk domains bad "Правила по доменам не действуют" "нет пакета ipset: opkg install ipset"
+  elif [ -n "$LOST" ] || [ -f "$RUN/.dom.fail" ]; then chk domains bad "Роутер не принял часть правил по доменам" "${LOST:+${LOST%, }: }нужна KeeneticOS 5, повтор раз в 5 минут"
+  elif ! iptables -t mangle -S PREROUTING 2>/dev/null | grep -q -- '-j INVNET_DOM$'; then
+    chk domains bad "Правила по доменам не действуют" "нет меток в iptables — сторож вернёт их в течение минуты"
+  elif iptables -t nat -S _NDM_HOTSPOT_DNSREDIR 2>/dev/null | grep -q -- '--dport 53 -j REDIRECT' \
+    && ! iptables -t nat -S _NDM_HOTSPOT_DNSREDIR 2>/dev/null | grep -q -- '-j INVNET_DNS'; then
+    chk domains bad "Правила по доменам не действуют на устройства с политикой" "проверьте ещё раз через минуту. Если не прошло, прошивка роутера это не поддерживает: для таких устройств уберите политику в Keenetic"
+  else chk domains ok "Правила по доменам на месте" "включено: $DN"; fi
+fi
 [ "$N" -eq 0 ] && chk tunnels info "Включённых туннелей нет" ""
 
 # ── логи, доступ, версия ──
@@ -89,6 +105,7 @@ sec "Профили"; /opt/sbin/invnetctl status 2>/dev/null | jq -r '.[] | "\(.
 sec "Каналы (WAN)"; /opt/share/invnet/cgi-bin/wans 2>/dev/null | sed '1,/^\r*$/d' | jq -r '.[] | "\(.label) — \(.iface) \(.ip)\(if .default then " · основной" else "" end)\(if .connected then "" else " · не подключён" end)"' 2>/dev/null
 sec "Правила маршрутизации invnet (ip rule < 100)"; ip rule 2>/dev/null | awk -F: '$1+0<100 && $1+0>0' | head -80
 echo "маршрутов в invnet-routes.conf: $(jq 'length' /opt/etc/openvpn/invnet-routes.conf 2>/dev/null)"
+echo "правил по доменам: $(jq -r '"\([.[] | select(.enabled)] | length) из \(length)"' /opt/etc/openvpn/invnet-domains.conf 2>/dev/null)"
 sec "Доступность сервисов (последняя проверка)"; jq -r '.cells[]? | "\(.ch) · \(.svc): \(if .ok then "есть, \(.ms) мс" else "нет" end)"' "$RUN/svccheck.json" 2>/dev/null
 sec "Качество каналов (последние 24 ч)"
 for q in /opt/var/lib/invnet/q-*.log; do [ -f "$q" ] || continue

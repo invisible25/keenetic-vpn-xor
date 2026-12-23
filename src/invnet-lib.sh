@@ -54,3 +54,45 @@ csrf_guard() {
 
   [ "$_ok" = 1 ] || { printf '{"error":"origin"}\n'; exit 0; }
 }
+
+# mkdir-лок на запись конфига с PID владельца: cgi_lock <каталог>
+# Не дождались живого владельца — возвращаем 1, правку НЕ пишем: иначе два быстрых щелчка правили бы
+# конфиг одновременно. Лок умершего процесса (ребут посреди записи, CGI убит сигналом) снимаем:
+# /opt/var/run переживает перезагрузку, и правка отвечала бы «занято» вечно.
+cgi_lock() {
+  _i=0
+  while ! mkdir "$1" 2>/dev/null; do
+    _i=$((_i+1)); [ "$_i" -ge 50 ] && return 1
+    _h=$(cat "$1/pid" 2>/dev/null)
+    if [ -n "$_h" ] && ! grep -qa "cgi-bin/" "/proc/$_h/cmdline" 2>/dev/null; then rm -rf "$1"; continue; fi
+    if [ -z "$_h" ] && [ "$_i" -eq 20 ]; then rm -rf "$1"; continue; fi
+    sleep 0.1 2>/dev/null || sleep 1
+  done
+  LOCK=$1
+  echo $$ > "$LOCK/pid"
+  trap 'rm -rf "$LOCK"' EXIT
+  trap 'exit 1' TERM HUP INT
+}
+cgi_unlock() { rm -rf "$LOCK"; trap - EXIT TERM HUP INT; }
+
+# Проверка правил «Сервисы и домены» (jq-функции). Значения попадают в команды прошивки и в ip rule,
+# а файл правил может прийти из чужой резервной копии, поэтому проверяют все: CGI domains до записи,
+# backup при импорте, invnetctl перед применением. Регулярок в jq на роутере нет — посимвольно.
+#   why — что не так с правилом (пустая строка, если всё верно); stored — правило из файла годится.
+DOM_JQ='
+def chars($extra): ($extra | explode) as $e | explode
+  | all(.[]; . as $c | ($c >= 97 and $c <= 122) or ($c >= 48 and $c <= 57) or any($e[]; . == $c));
+def domain: type == "string" and length <= 125 and (split(".") | length >= 2
+  and all(.[]; length >= 1 and length <= 63 and chars("-") and (startswith("-") | not) and (endswith("-") | not))
+  and (.[-1] | explode | any(.[]; . >= 97)));
+def target: type == "string" and length > 2 and length <= 66 and (startswith("p:") or startswith("w:"))
+  and (.[2:] | ascii_downcase | chars("._-"));
+def why:
+  if type != "object" or (.name | type) != "string" then "правило не разобрано"
+  elif (.target | target | not) then "такое подключение выбрать нельзя"
+  elif (.domains | type) != "array" or .domains == [] then "укажите хотя бы один домен"
+  elif (.domains | length) > 100 then "в одном правиле может быть не больше 100 доменов"
+  else (first(.domains[] | select(domain | not)) | "не похоже на домен: \(tostring | .[:60])") // "" end;
+def stored: why == "" and (.id | type == "string" and length <= 4 and startswith("d")
+  and (.[1:] | length > 0 and all(explode[]; . >= 48 and . <= 57)));
+'

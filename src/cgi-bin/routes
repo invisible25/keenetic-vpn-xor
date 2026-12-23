@@ -6,24 +6,6 @@ printf "Content-Type: application/json; charset=utf-8\r\n\r\n"
 F=/opt/etc/openvpn/invnet-routes.conf
 LOCK=/opt/var/run/invnet-routes.lock
 
-# mkdir-лок только на запись, с PID владельца. Не дождались живого владельца — правку НЕ пишем
-# (раньше запрос шёл дальше без лока, и два быстрых щелчка правили конфиг одновременно).
-# Лок, оставшийся от умершего процесса (ребут посреди записи, CGI убит сигналом), снимаем:
-# /opt/var/run переживает перезагрузку, и иначе правка маршрутов отвечала бы «занято» вечно.
-routes_lock() {
-  _i=0
-  while ! mkdir "$LOCK" 2>/dev/null; do
-    _h=$(cat "$LOCK/pid" 2>/dev/null)
-    if [ -n "$_h" ] && ! grep -qa "cgi-bin/routes" "/proc/$_h/cmdline" 2>/dev/null; then rm -rf "$LOCK"; continue; fi
-    if [ -z "$_h" ] && [ "$_i" -ge 20 ]; then rm -rf "$LOCK"; continue; fi
-    _i=$((_i+1)); [ "$_i" -ge 50 ] && return 1
-    sleep 0.1 2>/dev/null || sleep 1
-  done
-  echo $$ > "$LOCK/pid"
-  trap 'rm -rf "$LOCK"' EXIT
-  trap 'exit 1' TERM HUP INT
-}
-
 # Границы обязательны, и проверять их надо ЗДЕСЬ: панель без авторизации, фронтовый cidrOk
 # доверенной границей не является. Прежняя регулярка пропускала «999.1.1.1/99» и, что важнее,
 # «0.0.0.0/0» — одна такая запись отправляла ВЕСЬ форвардируемый трафик в таблицу туннеля,
@@ -38,7 +20,7 @@ is_valid_cidr() {
 
 if [ "$REQUEST_METHOD" = "POST" ]; then
   csrf_guard
-  routes_lock || { echo '{"error":"маршруты сейчас меняются — повторите через пару секунд"}'; exit 0; }
+  cgi_lock "$LOCK" || { echo '{"error":"маршруты сейчас меняются — повторите через пару секунд"}'; exit 0; }
   # битый/пустой файл — стартуем с [] (под локом: иначе можно затереть чужую запись)
   jq -e '.' "$F" >/dev/null 2>&1 || echo '[]' > "$F"
   BODY=$(head -c 65536)
@@ -134,7 +116,7 @@ if [ "$REQUEST_METHOD" = "POST" ]; then
   command -v invnet_fw_prune_directroutes >/dev/null 2>&1 && invnet_fw_prune_directroutes "$OLD_PAIRS" 2>/dev/null
   # конфиг записан — лок отпускаем до apply: у apply свой лок, а держать этот все время
   # применения значило заставлять следующий щелчок ждать и падать по таймауту
-  rm -rf "$LOCK"; trap - EXIT TERM HUP INT
+  cgi_unlock
   /opt/sbin/invnetctl apply >/dev/null 2>&1
 fi
 

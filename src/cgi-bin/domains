@@ -1,0 +1,85 @@
+#!/bin/sh
+# Правила «сервис или домены → подключение» (раздел «Маршруты → Сервисы и домены»).
+#   GET                                    → [{id,name,svc,domains[],target,down,enabled,ips}]
+#   POST action=add&data=<JSON-массив>     — добавить (сервис из каталога, который уже есть, пропускается)
+#        action=edit&id=&data=<JSON>       — заменить название, домены, подключение, поведение
+#        action=set&id=&on=0|1 · action=target&id=&target= · action=del&id=
+# Ответ на POST — тот же массив после применения или {"error":"…"}.
+# target: «p:<профиль панели>» или «w:<интерфейс роутера>»; down: block (остановить) | pass (обычным путём).
+# ips — сколько адресов уже узнал роутер; null — группы доменов в прошивке нет или она не действует.
+# Как это работает дальше — комментарий у apply_domains в invnetctl.
+PATH=/opt/bin:/opt/sbin:/sbin:/bin:/usr/sbin:/usr/bin
+export PATH
+. /opt/share/invnet/invnet-lib.sh
+printf "Content-Type: application/json; charset=utf-8\r\n\r\n"
+
+F=/opt/etc/openvpn/invnet-domains.conf
+MAX_RULES=60      # каждое правило — группа в конфиге Keenetic; столько же берёт invnetctl
+MAX_TARGETS=15    # столько меток помещается в свободные биты (см. invnetctl)
+
+fail() { jq -n --arg e "$1" '{error:$e}'; exit 0; }
+param() { printf '%s' "$BODY" | tr '&' '\n' | sed -n "s/^$1=//p" | head -1; }
+
+# Проверки (why, target) — общие, в invnet-lib.sh; здесь только приведение к виду для файла.
+JQ_LIB="$DOM_JQ"'
+def clean: { name: (.name | explode | map(select(. >= 32 and . != 127)) | .[:60] | implode),
+  svc: (if (.svc | type == "string" and length <= 20 and chars("-")) then .svc else "" end),
+  domains: (reduce .domains[] as $d ([]; if index($d) then . else . + [$d] end)),
+  target: .target, down: (if .down == "pass" then "pass" else "block" end) };
+'
+if [ "$REQUEST_METHOD" = POST ]; then
+  csrf_guard
+  BODY=$(head -c 131072)
+  ACTION=$(param action | tr -cd 'a-z')
+  ID=$(param id | tr -cd 'a-z0-9' | head -c 5)
+  ON=$(param on | tr -cd '01' | head -c 1)
+  TARGET=$(urldecode "$(param target)")
+  DATA=$(urldecode "$(param data)")
+
+  case "$ACTION" in
+    add)  WHY=$(printf '%s' "$DATA" | jq -r "$JQ_LIB"'if type != "array" or . == [] then "нечего добавлять"
+                 else first(.[] | why | select(. != "")) // "" end' 2>/dev/null) || WHY="данные не разобраны"
+          [ -z "$WHY" ] && [ -n "$DATA" ] || fail "${WHY:-данные не разобраны}"
+          FLT='reduce ($data[] | clean) as $r (.;
+                 if $r.svc != "" and any(.[]; .svc == $r.svc) then .
+                 else . as $all | . + [{id: first(range(1; 1000) | "d\(.)" | select(. as $i | any($all[]; .id == $i) | not))} + $r + {enabled: true}] end)' ;;
+    edit) WHY=$(printf '%s' "$DATA" | jq -r "$JQ_LIB"'why' 2>/dev/null) || WHY="данные не разобраны"
+          [ -z "$WHY" ] && [ -n "$DATA" ] || fail "${WHY:-данные не разобраны}"
+          FLT='map(if .id == $id then . + ($data | clean) else . end)' ;;
+    set)  [ -n "$ON" ] || fail "не указано, включить или выключить"
+          FLT='map(if .id == $id then .enabled = ($on == "1") else . end)' ;;
+    target) jq -en --arg t "$TARGET" "$JQ_LIB"'$t | target' >/dev/null 2>&1 || fail "такое подключение выбрать нельзя"
+          FLT='map(if .id == $id then .target = $t else . end)' ;;
+    del)  FLT='map(select(.id != $id))' ;;
+    *)    fail "неизвестное действие" ;;
+  esac
+
+  # удалить и выключить можно и без ipset
+  [ "$ACTION" = del ] || [ "$ACTION$ON" = set0 ] || command -v ipset >/dev/null 2>&1 || fail "на роутере нет пакета ipset: выполните opkg update && opkg install ipset"
+  cgi_lock /opt/var/run/invnet-domains.lock || fail "правила сейчас меняются, повторите через пару секунд"
+  [ -s "$F" ] || echo '[]' > "$F"
+  jq -e 'type == "array"' "$F" >/dev/null 2>&1 || fail "файл правил повреждён, восстановите его из резервной копии в «Настройках»"
+  [ "$ACTION" = add ] || jq -e --arg id "$ID" 'any(.[]; .id == $id)' "$F" >/dev/null 2>&1 || fail "этого правила уже нет, обновите страницу"
+  case "$ACTION" in add|edit) ;; *) DATA=null ;; esac
+  # данные — через stdin, а не аргументом: каталог целиком близок к пределу длины команды
+  printf '%s' "$DATA" | jq --slurpfile cur "$F" --arg id "$ID" --arg on "$ON" --arg t "$TARGET" \
+    "$JQ_LIB"'. as $data | $cur[0] | '"$FLT" > "$F.tmp" 2>/dev/null \
+    && jq -e 'type == "array"' "$F.tmp" >/dev/null 2>&1 || { rm -f "$F.tmp"; fail "не удалось записать правила"; }
+  BAD=$(jq -r --argjson r "$MAX_RULES" --argjson t "$MAX_TARGETS" '
+    if length > $r then "правил может быть не больше \($r)"
+    elif ([.[] | select(.enabled) | [.target, .down]] | unique | length) > $t then "разных подключений в правилах может быть не больше \($t)"
+    else "" end' "$F.tmp")
+  [ -z "$BAD" ] || { rm -f "$F.tmp"; fail "$BAD"; }
+  mv "$F.tmp" "$F"
+  cgi_unlock          # у apply свой лок, а следующий щелчок не должен ждать применения
+  /opt/sbin/invnetctl apply >/dev/null 2>&1
+fi
+
+[ -s "$F" ] || { echo '[]'; exit 0; }
+# Прошивка не ответила — ips: 0, это не признак поломки правила.
+CNT=$(curl -s --max-time 5 http://127.0.0.1:79/rci/show/object-group/fqdn 2>/dev/null \
+  | jq -c '[.policy[]?.group[]? | select(.enabled != false)
+      | {key: ."group-name", value: (."ipv4-addresses-count" // 0)}] | from_entries' 2>/dev/null)
+jq --argjson c "${CNT:-null}" 'if type == "array" then
+  map(. + {ips: (if .enabled and $c != null then $c["invnet-" + .id] else 0 end)}) else [] end' "$F" 2>/dev/null \
+  || echo '{"error":"файл правил повреждён"}'

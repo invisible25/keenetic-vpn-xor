@@ -83,6 +83,8 @@ run_t 120 /opt/bin/opkg update >/dev/null 2>&1 || warn "opkg update вернул
 
 info "Установка зависимостей (jq, lighttpd, iptables, ip-full)..."
 run_t 300 /opt/bin/opkg install jq lighttpd lighttpd-mod-cgi iptables ip-full curl tar 2>&1 | grep -E 'Installing|Configuring' || true
+# отдельно: нужен только правилам «Сервисы и домены», без него панель работает
+[ -x /opt/sbin/ipset ] || run_t 120 /opt/bin/opkg install ipset 2>&1 | grep -E 'Installing|Configuring' || true
 
 # === XOR-патченый openvpn (ipk) ===
 info "Установка openvpn с XOR-патчем ($(basename "$IPK"))..."
@@ -130,6 +132,7 @@ mkdir -p /opt/etc/openvpn/profiles /opt/etc/openvpn/profile-meta /opt/var/run /o
 [ -f /opt/etc/openvpn/invnet-devices.conf ]   || : > /opt/etc/openvpn/invnet-devices.conf
 [ -f /opt/etc/openvpn/invnet-routes.conf ]    || echo '[]' > /opt/etc/openvpn/invnet-routes.conf
 [ -f /opt/etc/openvpn/invnet-wan-policy.conf ] || echo '[]' > /opt/etc/openvpn/invnet-wan-policy.conf
+[ -f /opt/etc/openvpn/invnet-domains.conf ]    || echo '[]' > /opt/etc/openvpn/invnet-domains.conf
 [ -f /opt/etc/openvpn/invnet-autostart.conf ] || echo no > /opt/etc/openvpn/invnet-autostart.conf
 
 # === Pubkey для dropbear (необязательно, упрощает SSH) ===

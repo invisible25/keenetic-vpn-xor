@@ -32,6 +32,11 @@ if [ "$REQUEST_METHOD" = "POST" ]; then
     if [ -n "$NEW_NAME" ] && [ "$NEW_NAME" != "$NAME" ] && [ -f "$DIR/${NEW_NAME}.ovpn" ]; then
       echo '{"error":"name already exists"}'; exit 0
     fi
+    # правила «Сервисы и домены» ссылаются на профиль по имени: не смогли занять их файл — не переименовываем
+    DF=/opt/etc/openvpn/invnet-domains.conf
+    if [ -n "$NEW_NAME" ] && [ "$NEW_NAME" != "$NAME" ] && [ -s "$DF" ]; then
+      cgi_lock /opt/var/run/invnet-domains.lock || { echo '{"error":"правила доменов сейчас меняются, повторите через пару секунд"}'; exit 0; }
+    fi
   fi
 
   if [ -n "$CONTENT" ]; then
@@ -57,6 +62,11 @@ if [ "$REQUEST_METHOD" = "POST" ]; then
         mv "/opt/var/log/invnet-${OLD_NAME}.log" "/opt/var/log/invnet-${NEW_NAME}.log"
       [ -f "/opt/var/lib/invnet/q-${OLD_NAME}.log" ] &&
         mv "/opt/var/lib/invnet/q-${OLD_NAME}.log" "/opt/var/lib/invnet/q-${NEW_NAME}.log"
+      if [ -s "$DF" ]; then
+        jq --arg o "p:$OLD_NAME" --arg n "p:$NEW_NAME" 'map(if .target == $o then .target = $n else . end)' "$DF" > "$DF.tmp" 2>/dev/null \
+          && jq -e 'type == "array"' "$DF.tmp" >/dev/null 2>&1 && mv "$DF.tmp" "$DF" || rm -f "$DF.tmp"
+        cgi_unlock
+      fi
       # active-profile rename
       ACTIVE=$(cat /opt/etc/openvpn/active-profile 2>/dev/null | tr -d '[:space:]')
       [ "$ACTIVE" = "$NAME" ] && echo "$NEW_NAME" > /opt/etc/openvpn/active-profile

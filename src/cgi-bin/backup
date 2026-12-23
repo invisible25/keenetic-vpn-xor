@@ -65,6 +65,11 @@ case "$REQUEST_METHOD:$A" in
       [ -f "$m" ] || continue
       jq -e 'type=="object"' "$m" >/dev/null 2>&1 || fail "битая мета: $(basename "$m")"
     done
+    if [ -s "$X/invnet-domains.conf" ]; then
+      jq -e "$DOM_JQ"'type == "array" and all(.[]; stored) and length <= 60
+          and ([.[] | select(.enabled != false) | [.target, .down]] | unique | length) <= 15' "$X/invnet-domains.conf" >/dev/null 2>&1 \
+        || fail "в архиве неверный список сервисов и доменов"
+    fi
     N=$(ls "$X"/profiles/*.ovpn 2>/dev/null | wc -l)
     /opt/sbin/invnetctl snapshot before-import >/dev/null 2>&1
     mkdir -p "$DIR/profiles" "$DIR/profile-meta"

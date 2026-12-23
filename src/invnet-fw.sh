@@ -23,6 +23,10 @@
 : "${WANPOL_FW:=/opt/etc/openvpn/invnet-wan-policy.conf}"
 # Конфиг маршрутов (для прямых маршрутов-исключений .direct==true → их WAN).
 : "${ROUTES_FW:=/opt/etc/openvpn/invnet-routes.conf}"
+# Метки сервисов и доменов: готовый список от invnetctl.
+: "${DOM_FW:=/opt/var/run/invnet/domains.fw}"
+# Те же домены в виде, в каком они идут в DNS-запросе (hex), — для устройств с политикой Keenetic.
+: "${DOM_DNS:=/opt/var/run/invnet/domains.dns}"
 
 # iptables с повтором при занятой блокировке xtables. Пока NDM перестраивает netfilter,
 # любой наш вызов падает с кодом 4 («Another app is currently holding the xtables lock»).
@@ -236,10 +240,118 @@ invnet_fw_remove_directroutes() {
   invnet_fw_directroute_pairs all | invnet_fw_remove_directroute_pairs
 }
 
-# Переутвердить все активные туннели + WAN-политику + прямые маршруты.
+# Цепочка меток INVNET_DOM и переход на неё.
+invnet_fw_assert_dom_marks() {
+  _have=$(ipt_snap mangle INVNET_DOM | awk '{ s = m = ""
+    for (i = 1; i < NF; i++) { if ($i == "--match-set") s = $(i+1); if ($i == "--set-xmark") m = $(i+1) }
+    if (s != "") print s, m }')
+  _want=$(ipset list -n 2>/dev/null | awk -v conf="$DOM_FW" 'FILENAME != conf { have[$1] = 1; next } ($1 in have) { print $1, $2 "/0xf0000000" }' - "$DOM_FW")
+  if [ "$_have" != "$_want" ] || ! ipt -t mangle -S INVNET_DOM >/dev/null; then
+    # iptables-restore меняет цепочку целиком за один раз: нет мига, когда меток нет
+    _k=0
+    until { echo '*mangle'; echo ':INVNET_DOM - [0:0]'; echo '-F INVNET_DOM'
+            printf '%s\n' "$_want" | awk 'NF == 2 { print "-A INVNET_DOM -m set --match-set " $1 " dst -j MARK --set-xmark " $2 }'
+            echo COMMIT; } | iptables-restore --noflush 2>/dev/null; do
+      _k=$((_k+1)); [ "$_k" -ge 10 ] && break
+      sleep 0.25 2>/dev/null || sleep 1
+    done
+  fi
+  # переход обязан стоять ПОСЛЕ цепочек NDM: _NDM_HOTSPOT_PREROUTING_MANGL перезаписывает метку целиком
+  _tail=$(ipt_snap mangle PREROUTING | awk '/ -j INVNET_DOM$/ { n++; bad = 0; next } / -j _NDM_/ { bad = 1 } END { print (n && !bad) ? n : 0 }')
+  if [ "$_tail" = 0 ]; then
+    ipt -t mangle -A PREROUTING -j INVNET_DOM
+    _tail=$(ipt_snap mangle PREROUTING | grep -c -- '-j INVNET_DOM$')
+  fi
+  # лишние копии (они безвредны) снимает только apply под своим локом: хук и сторож, сняв по одной
+  # одновременно, остались бы без перехода вовсе
+  while [ "${DOM_DEDUP:-0}" = 1 ] && [ "${_tail:-0}" -gt 1 ]; do
+    ipt -t mangle -D PREROUTING -j INVNET_DOM || break; _tail=$((_tail-1))
+  done
+}
+
+# ── Сервисы и домены: метка по набору адресов → таблица направления (см. apply_domains) ──
+# $DOM_FW пишет invnetctl: строки «<ipset> <метка>» в порядке применения. Наборы, которых в ядре
+# нет (прошивка их ещё не создала), пропускаем: из-за одного такого правила не встала бы вся цепочка.
+invnet_fw_assert_domains() {
+  _only=$1
+  [ -s "$DOM_FW" ] || { [ -f "$DOM_FW" ] && [ -z "$_only" ] && invnet_fw_remove_domains; return 0; }
+  case "${_only:-mangle}" in mangle)
+    # метка без ip rule увела бы пакет мимо VPN: хук NDM после загрузки срабатывает раньше первого apply
+    ip rule show 2>/dev/null | grep -q '^38:' && invnet_fw_assert_dom_marks
+    echo "$DOM_FW_MSS" | ipt_sync mangle FORWARD
+  esac
+  case "${_only:-filter}" in filter) echo "$DOM_FW_FWD" | ipt_sync filter FORWARD ;; esac
+  case "${_only:-nat}" in nat) echo "$DOM_FW_NAT" | ipt_sync nat POSTROUTING; invnet_fw_assert_dns ;; esac
+}
+
+# Адреса в наборы передаёт только основной DNS прошивки (порт 53). Устройства с политикой Keenetic она
+# уводит на отдельный DNS политики (411xx), и набор для них пуст. Поэтому перед каждым таким уводом
+# ставим его копию с нашей цепочкой: запросы к доменам из правил — в основной DNS, остальные идут как шли.
+# Встаём внутрь _NDM_HOTSPOT_DNSREDIR, а не раньше: DNS-фильтры прошивки стоят до неё и остаются в силе.
+DNS_NDM=_NDM_HOTSPOT_DNSREDIR
+invnet_fw_assert_dns() {
+  _snap=$(ipt_snap nat "$DNS_NDM") || return 0           # политик нет — DNS у всех основной
+  _jump=$(printf '%s\n' "$_snap" | sed -n '/ -p udp .*--dport 53 -j REDIRECT /s/ -j REDIRECT .*/ -j INVNET_DNS/p')
+  if [ -z "$_jump" ] || [ ! -s "$DOM_DNS" ]; then invnet_fw_remove_dns; return 0; fi
+  invnet_fw_string_ok || { invnet_fw_remove_dns; return 0; }
+  _have=$(ipt_snap nat INVNET_DNS | awk '{ for (i = 1; i < NF; i++) if ($i == "--hex-string") { s = tolower($(i+1)); gsub(/[^0-9a-f]/, "", s); print s } }')
+  _want=$(grep -v '^#' "$DOM_DNS")
+  if [ "$_have" != "$_want" ] || ! ipt -t nat -S INVNET_DNS >/dev/null; then
+    _k=0
+    until { echo '*nat'; echo ':INVNET_DNS - [0:0]'; echo '-F INVNET_DNS'
+            printf '%s\n' "$_want" | awk 'NF { print "-A INVNET_DNS -p udp -m string --hex-string \"|" $1 "|\" --algo kmp --icase -j REDIRECT --to-ports 53" }'
+            echo COMMIT; } | iptables-restore --noflush 2>/dev/null; do
+      _k=$((_k+1)); [ "$_k" -ge 10 ] && { invnet_fw_remove_dns; return 0; }
+      sleep 0.25 2>/dev/null || sleep 1
+    done
+  fi
+  # перед каждым уводом — ровно один наш переход; правила прошивки выше увода остаются главнее нашего
+  printf '%s\n' "$_snap" | awk '
+    / -j INVNET_DNS$/ { j++; prev = $0; next }
+    / -p udp .*--dport 53 -j REDIRECT / { r++; s = $0; sub(/ -j REDIRECT .*/, " -j INVNET_DNS", s); if (s == prev) ok++ }
+    { prev = "" }
+    END { exit !(r == ok && j == ok) }' && return 0
+  invnet_fw_unhook_dns
+  printf '%s\n' "$_jump" | awk '{ print ++c[$0], $0 }' | while read -r _c _l; do   # _c — который по счёту из одинаковых
+    _n=$(ipt_snap nat "$DNS_NDM" | grep '^-A' | awk -v w="${_l% -j INVNET_DNS} -j REDIRECT " -v c="$_c" 'index($0, w) == 1 && ++k == c { print NR; exit }')
+    [ -n "$_n" ] && ipt -t nat -I "$DNS_NDM" "$_n" ${_l#-A "$DNS_NDM"}
+  done
+}
+
+# Поиск строки в пакете — модуль xt_string. Прошивка его несёт, но сама не загружает.
+invnet_fw_string_ok() {
+  grep -qx string /proc/net/ip_tables_matches 2>/dev/null && return 0
+  insmod "/lib/modules/$(uname -r)/xt_string.ko" 2>/dev/null
+  grep -qx string /proc/net/ip_tables_matches 2>/dev/null
+}
+
+invnet_fw_unhook_dns() {
+  ipt_snap nat "$DNS_NDM" | grep -- '-j INVNET_DNS$' | while IFS= read -r _l; do ipt -t nat -D ${_l#-A }; done
+}
+
+invnet_fw_remove_dns() {
+  ipt_snap nat INVNET_DNS >/dev/null || return 0
+  invnet_fw_unhook_dns
+  ipt -t nat -F INVNET_DNS; ipt -t nat -X INVNET_DNS
+}
+DOM_FW_FWD='-A FORWARD -m mark ! --mark 0x0/0xf0000000 -j ACCEPT'
+DOM_FW_NAT='-A POSTROUTING -m mark ! --mark 0x0/0xf0000000 -j MASQUERADE'
+DOM_FW_MSS='-A FORWARD -p tcp -m mark ! --mark 0x0/0xf0000000 -m tcp --tcp-flags SYN,RST SYN -j TCPMSS --clamp-mss-to-pmtu'
+
+invnet_fw_remove_domains() {
+  while ipt -t mangle -D PREROUTING -j INVNET_DOM; do :; done
+  ipt -t mangle -F INVNET_DOM; ipt -t mangle -X INVNET_DOM
+  while ipt -t mangle -D ${DOM_FW_MSS#-A }; do :; done
+  while ipt -D ${DOM_FW_FWD#-A }; do :; done
+  while ipt -t nat -D ${DOM_FW_NAT#-A }; do :; done
+  invnet_fw_remove_dns
+}
+
+# Переутвердить все активные туннели + WAN-политику + прямые маршруты + домены.
 # $1 (необязательно) = таблица (для хука).
 invnet_fw_assert_all() {
   for _d in $(invnet_active_devs); do invnet_fw_assert_dev "$_d" "$1"; done
   invnet_fw_assert_wanpol "$1"
   invnet_fw_assert_directroutes "$1"
+  invnet_fw_assert_domains "$1"
 }

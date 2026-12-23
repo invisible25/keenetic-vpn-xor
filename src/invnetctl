@@ -18,6 +18,7 @@
 
 export PATH=/opt/bin:/opt/sbin:/sbin:/bin:/usr/sbin:/usr/bin
 . /opt/etc/openvpn/invnet-fw.sh 2>/dev/null   # общий источник iptables-правил (assert/remove)
+[ -f /opt/share/invnet/invnet-lib.sh ] && . /opt/share/invnet/invnet-lib.sh   # DOM_JQ — проверка правил доменов
 
 CONF=/opt/etc/openvpn
 PROFILES=$CONF/profiles
@@ -120,6 +121,18 @@ wan_gw() {
   echo "$_gw"
 }
 
+# Первый IPv4 имени. Без `timeout`: в busybox Entware его нет, и раньше имя не разрешалось вовсе.
+# Строки до «Name:» — это сам DNS-сервер; после адреса может стоять имя из PTR.
+# Своё ограничение 5 с на случай, когда DNS режут: иначе подъём туннеля ждал бы каждое имя подолгу.
+resolve4() {
+  _nf="$RUN/.ns.$$"
+  nslookup "$1" > "$_nf" 2>/dev/null & _np=$!
+  ( sleep 5; kill "$_np" ) >/dev/null 2>&1 & _nk=$!
+  wait "$_np" 2>/dev/null; kill "$_nk" 2>/dev/null
+  sed '1,/^Name/d' "$_nf" | grep -oE '([0-9]{1,3}\.){3}[0-9]{1,3}' | grep -v '^127\.' | head -1
+  rm -f "$_nf"
+}
+
 # ---- лок на профиль: сериализует start_one/stop_one ОДНОГО профиля ----
 # Без него параллельные invnetctl (напр. CGI форкает stop-one, а через пару секунд
 # следом start-one — оба процесса независимы) дерутся за pid/slot/tun-интерфейс:
@@ -189,7 +202,7 @@ start_one() {
     # FIB по dst — иммунно к затиранию метки, бьёт политики Keenetic (prio<100).
     for r in $(grep -E '^[[:space:]]*remote[[:space:]]' "$CFG" 2>/dev/null | awk '{print $2}' | sort -u); do
       case "$r" in
-        *[a-zA-Z]*) IP=$(timeout 5 nslookup "$r" 2>/dev/null | awk '/^Address[ :]/{print $NF}' | grep -E '^[0-9.]+$' | grep -vE '^127\.' | head -1) ;;
+        *[a-zA-Z]*) IP=$(resolve4 "$r") ;;
         *)          IP="$r" ;;
       esac
       [ -n "$IP" ] && ip rule add to "$IP" lookup "$WTABLE" priority "$PRIO" 2>/dev/null
@@ -275,7 +288,7 @@ stop_one() {
 # не было ни одного правила (окно 100-400мс на реальных списках, каждый add — форк),
 # пакет мог проскочить мимо kill-switch на fwmark-политики Keenetic/main-таблицу.
 # Вместо этого: 1) один снимок ip rule на весь apply() (полосы функций не
-# пересекаются — 39/40, 50+slot/70+slot, 60-69 — общий снимок безопасен для всех);
+# пересекаются — 38, 39/40, 50+slot/70+slot, 60-69 — общий снимок безопасен для всех);
 # 2) хеш желаемого состояния + живой счётчик правил — если оба совпадают с прошлым
 # успешным прогоном, вообще ничего не трогаем (устраняет почти все окна — обычные
 # тики watchdog раз в 30с, когда ничего не менялось); живой счётчик обязателен
@@ -296,6 +309,9 @@ rule_lines_at() {
   printf '%s\n' "$RULES_NOW" \
     | awk -v p="$1:" '$1==p{ $1=""; sub(/^ +/,""); sub(/ \[detached\]/,""); print }'
 }
+# Строки stdin, которых нет в файле $1. Не grep -vxFf: в busybox с ПУСТЫМ файлом шаблонов он
+# не печатает ничего, и без пакета grep первое правило полосы не встало бы никогда.
+lines_not_in() { awk -v f="$1" 'BEGIN { while ((getline l < f) > 0) h[l] = 1 } !($0 in h)'; }
 rule_count_at() { rule_lines_at "$1" | grep -c .; }
 
 # Добавить то, чего нет среди текущих правил на приоритете $1, но есть в файле
@@ -306,7 +322,7 @@ rule_add_missing() {
   _prio=$1; _wantfile=$2
   _cur="$RUN/.rc_cur.$$"
   rule_lines_at "$_prio" > "$_cur"
-  grep -vxFf "$_cur" "$_wantfile" 2>/dev/null | while IFS= read -r _w; do
+  lines_not_in "$_cur" < "$_wantfile" | while IFS= read -r _w; do
     [ -z "$_w" ] && continue
     set -- $_w
     ip rule add "$@" priority "$_prio" 2>/dev/null
@@ -320,7 +336,7 @@ rule_add_missing() {
 # (небезопасный) порядок break-before-make.
 rule_remove_stale() {
   _prio=$1; _wantfile=$2
-  rule_lines_at "$_prio" | grep -vxFf "$_wantfile" 2>/dev/null | while IFS= read -r _c; do
+  rule_lines_at "$_prio" | lines_not_in "$_wantfile" | while IFS= read -r _c; do
     [ -z "$_c" ] && continue
     set -- $_c
     ip rule del "$@" priority "$_prio" 2>/dev/null
@@ -392,7 +408,7 @@ rpf_ensure_loose() {
   fi
 }
 # Вернуть исходный rp_filter каналам, которые больше не используются ни WAN-политикой,
-# ни прямыми маршрутами.
+# ни прямыми маршрутами, ни правилами доменов.
 rpf_restore_unused() {
   for _rf in "$RUN"/rpf.*; do
     [ -f "$_rf" ] || continue
@@ -400,6 +416,7 @@ rpf_restore_unused() {
     _used=no
     [ -f "$WANPOL" ] && jq -e --arg w "$_w" 'any(.[]?; (.enabled != false) and (.wan == $w) and ((.devices|length) > 0))' "$WANPOL" >/dev/null 2>&1 && _used=yes
     [ -f "$ROUTES_FILE" ] && jq -e --arg w "$_w" 'any(.[]?; (.enabled != false) and (.direct == true) and (.wan == $w))' "$ROUTES_FILE" >/dev/null 2>&1 && _used=yes
+    [ -f "$DOM_FILE" ] && jq -e --arg w "w:$_w" 'any(.[]?; (.enabled != false) and (.target == $w))' "$DOM_FILE" >/dev/null 2>&1 && _used=yes
     if [ "$_used" = no ]; then
       _p="/proc/sys/net/ipv4/conf/$_w/rp_filter"
       [ -w "$_p" ] && cat "$_rf" > "$_p" 2>/dev/null
@@ -488,6 +505,237 @@ apply_routes() {
 
   rm -f "$WF39" "$WF40"
   echo "$NEWHASH" > "$HF"
+}
+
+# ---- сервисы и домены → своё подключение (раздел «Маршруты → Сервисы и домены») ----
+# Адреса доменов собирает сам Keenetic: группа object-group fqdn с DNS-маршрутом держит набор
+# ipset _NDM_OGDN_4@default:<группа>, и адрес попадает туда ДО ответа клиенту (проверено на
+# KeeneticOS 5.2.2). Штатный DNS-маршрут устройствам с политикой не помогает: прошивка метит
+# только пакеты с меткой 0. Поэтому берём у неё лишь набор, а направляем сами:
+#   mangle PREROUTING → цепочка INVNET_DOM: адрес из набора → метка 0xN0000000/0xf0000000
+#   ip rule prio 38 fwmark 0xN0000000/0xf0000000 → таблица 210+N → нужное подключение.
+# Метки прошивки (0xffffaaX) занимают младшие 28 бит, старшие четыре свободны: до 15 направлений.
+# N закреплён за парой «поведение при обрыве + подключение» в $RUN/dom.map, иначе при правке
+# списка чужой трафик на миг ушёл бы в соседнюю таблицу.
+# Имя группы не длиннее 11 знаков: у ipset предел 31, более длинное имя прошивка заменяет хешем.
+# Конфиг Keenetic не сохраняем (в нём могут быть чужие несохранённые правки): после
+# перезагрузки наборов нет, и первый же тик сторожа создаёт группы заново.
+DOM_FILE=$CONF/invnet-domains.conf
+DOM_PRIO=38
+DOM_TBASE=210
+DOM_GROUP=invnet-            # + id правила (d1, d2, …)
+DOM_SET=_NDM_OGDN_4@default:
+RCI=http://127.0.0.1:79/rci
+
+rci_get() { curl -s --max-time 8 "$RCI/$1" 2>/dev/null; }
+
+# Группы из $1 (через пробел), для которых в ядре нет набора адресов.
+dom_missing_sets() {
+  _have=" $(ipset list -n 2>/dev/null | tr '\n' ' ') "
+  for _g in $1; do case "$_have" in *" $DOM_SET$_g "*) ;; *) echo "$_g" ;; esac; done
+}
+
+# Команды из stdin (по строке) — одним запросом в RCI.
+dom_ndm_run() {
+  jq -R . 2>/dev/null | jq -sc 'map(select(. != "") | {parse: .})' > "$RUN/.dom.cmd" 2>/dev/null
+  [ "$(cat "$RUN/.dom.cmd" 2>/dev/null)" = "[]" ] || \
+    curl -s --max-time 20 -H 'Content-Type: application/json' -d "@$RUN/.dom.cmd" "$RCI/" >/dev/null 2>&1
+  _rc=$?; rm -f "$RUN/.dom.cmd"
+  return $_rc
+}
+
+# Снимок групп и DNS-маршрутов прошивки: $RUN/.dom.have = {groups:{имя:[домены]}, routes:{имя:[интерфейсы]}}
+# Именно show/rc (рабочий конфиг): show/sc отстаёт и показывает уже удалённые группы и маршруты.
+dom_ndm_read() {
+  _g=$(rci_get show/rc/object-group/fqdn) || return 1
+  _r=$(rci_get show/rc/dns-proxy/route) || return 1
+  printf '%s\n%s\n' "${_g:-null}" "${_r:-null}" | jq -sc --arg p "$DOM_GROUP" '
+    { groups: ((.[0] | if type=="object" then . else {} end) | with_entries(
+        select(.key | startswith($p)) | .value = [.value.include[]?.address])),
+      routes: (reduce (.[1] | if type=="array" then .[] else empty end) as $r ({};
+        if ($r.group // "" | startswith($p)) then .[$r.group] += [$r.interface] else . end)) }' \
+    > "$RUN/.dom.have" 2>/dev/null
+}
+
+# Недостающее в прошивке: группы, домены, DNS-маршруты. $1 — файл {группа:[домены]}, $2 — группы без набора.
+# Маршрут прошивки нужен только затем, чтобы она вела набор; ведём его через основной канал,
+# чтобы устройства без политики и при выключенной метке шли обычным путём.
+dom_ndm_add() {
+  _if=$(rci_get show/interface | jq -r '[to_entries[] | select(.value.connected=="yes")]
+    | (map(select(.value.defaultgw==true)) + map(select(.value.global==true))) | .[0].key // empty' 2>/dev/null)
+  [ -n "$_if" ] || return 1
+  jq -r --slurpfile w "$1" --arg miss " $(echo $2) " --arg if "$_if" '
+    . as $h | $w[0] | to_entries[] | .key as $g | .value as $d | ($h.groups[$g]) as $old
+    | (if $old == null then "object-group fqdn \($g)" else empty end),
+      (($d - ($old // []))[] | "object-group fqdn \($g) include \(.)"),
+      ((($old // []) - $d)[] | "no object-group fqdn \($g) include \(.)"),
+      (if ($miss | contains(" \($g) ")) or ($h.routes[$g] == null) then
+         ($h.routes[$g][]? | "no dns-proxy route object-group \($g) \(.)"),
+         "dns-proxy route object-group \($g) \($if) auto"
+       else empty end)' "$RUN/.dom.have" 2>/dev/null | dom_ndm_run
+}
+
+# Прошивка приняла всё: у каждой группы есть DNS-маршрут и все домены. По одному набору судить нельзя,
+# он бывает и у группы без маршрута, но тогда не наполняется.
+dom_ndm_ok() {
+  jq -e --slurpfile w "$1" '. as $h | $w[0] | to_entries
+    | all(.[]; ($h.routes[.key] != null) and ((.value - ($h.groups[.key] // [])) == []))' "$RUN/.dom.have" >/dev/null 2>&1
+}
+
+# Лишние группы invnet. Только ПОСЛЕ снятия правил iptables: набор, на который есть ссылка, ядро не удалит.
+dom_ndm_prune() {
+  [ -s "$RUN/.dom.have" ] || return 1
+  jq -r --slurpfile w "$1" '
+    . as $h | (($h.groups | keys) + ($h.routes | keys) | unique)[] | . as $g | select($w[0][$g] == null)
+    | ($h.routes[$g][]? | "no dns-proxy route object-group \($g) \(.)"),
+      (if $h.groups[$g] then "no object-group fqdn \($g)" else empty end)' "$RUN/.dom.have" 2>/dev/null | dom_ndm_run
+}
+
+# Наборы ушедших групп, которые прошивка не удалила: в новой группе с тем же номером всплыли бы старые адреса.
+# $1 — нужные группы. Печатает те, что снять не удалось (ими ещё занята прошивка), — повторим в следующий тик.
+dom_drop_orphans() {
+  _have=" $(echo $1) "
+  ipset list -n 2>/dev/null | grep "^$DOM_SET$DOM_GROUP" | while read -r _s; do
+    case "$_have" in *" ${_s#"$DOM_SET"} "*) ;; *) ipset destroy "$_s" 2>/dev/null || echo "$_s" ;; esac
+  done
+}
+
+# Домены файла $1 в виде DNS-запроса: длина метки, метка, …, ноль (vk.com → 02766b03636f6d00).
+# Такая строка совпадает и с поддоменами, поэтому домены, чей родитель уже в списке, не нужны.
+# Длиннее 125 знаков (127 байт запроса) iptables не принимает.
+dom_dns_list() {
+  jq -r 'def hex: "0123456789abcdef" as $x | ((. / 16) | floor) as $a | (. % 16) as $b | $x[$a:$a+1] + $x[$b:$b+1];
+    ([.[][]] | unique) as $all | (reduce $all[] as $d ({}; .[$d] = true)) as $has
+    | $all[] | . as $d | split(".") as $p
+    | select(($d | length) <= 125 and (any(range(1; $p | length); $has[$p[.:] | join(".")]) | not))
+    | ([$p[] | ((length | hex), (explode[] | hex))] | join("")) + "00"' "$1"
+}
+
+# Linux-устройство направления «p:<профиль>» / «w:<интерфейс>»; пусто — направление сейчас не работает.
+dom_dev() {
+  case "$1" in
+    p:*) is_running "${1#p:}" || return 0; _d="tun_invnet$(slot_of "${1#p:}")" ;;
+    w:*) _d=${1#w:} ;;
+    *) return 0 ;;
+  esac
+  ip -4 addr show dev "$_d" up 2>/dev/null | grep -q 'inet ' && echo "$_d"
+}
+
+# Таблица направления: $1 — таблица, $2 — устройство (или пусто), $3 — block|pass.
+# Без flush: при правке правила пакеты не должны проскакивать мимо.
+dom_table() {
+  if [ "$3" = block ]; then ip route replace blackhole default table "$1" metric 9999 2>/dev/null
+  else ip route del blackhole default table "$1" metric 9999 2>/dev/null; fi
+  if [ -n "$2" ]; then
+    _gw=""
+    case "$2" in tun_invnet*) ;; *) rpf_ensure_loose "$2"; _gw=$(wan_gw "$2") ;; esac
+    ip route replace default ${_gw:+via "$_gw"} dev "$2" table "$1" 2>/dev/null
+  else
+    ip route show table "$1" 2>/dev/null | grep '^default' | while IFS= read -r _l; do
+      ip route del $_l table "$1" 2>/dev/null
+    done
+  fi
+}
+
+apply_domains() {
+  _map="$RUN/dom.map"; _synced="$RUN/.dom.synced"; _fail="$RUN/.dom.fail"
+  _conf="$RUN/.dom.conf"; _rules=""
+  if [ -f "$DOM_FILE" ]; then
+    # битый файл — не повод снимать действующие правила; негодные записи пропускаем
+    if ! jq -c "$DOM_JQ"'if type == "array" then [.[] | select(.enabled != false and stored)][:60] else error end' \
+        "$DOM_FILE" > "$_conf" 2>/dev/null || [ ! -s "$_conf" ]; then rm -f "$_conf"; return 0; fi
+    _rules=$(jq -r '.[] | "\(.id) \(if .down == "pass" then "pass" else "block" end) \(.target)"' "$_conf")
+  fi
+  # функцией не пользуются и следов от неё нет — не тратим время тика
+  [ -z "$_rules" ] && [ ! -f "$_map" ] && [ ! -f "$_synced" ] && { rm -f "$_conf"; return 0; }
+
+  # 1. группы и наборы прошивки: ходим в RCI, только когда список изменился или наборы пропали
+  _wf="$RUN/.dom.want"
+  if [ -n "$_rules" ]; then
+    jq -Sc --arg p "$DOM_GROUP" 'map({key: ($p + .id), value: (.domains | unique)}) | from_entries' "$_conf" > "$_wf"
+  else echo '{}' > "$_wf"; fi
+  _groups=$(jq -r 'keys[]' "$_wf"); _hash=$(hashof < "$_wf"); _sync=no
+  _miss=$(dom_missing_sets "$_groups")
+  if [ "$_hash" != "$(cat "$_synced" 2>/dev/null)" ] || [ -n "$_miss" ]; then
+    _sync=yes; _now=$(date +%s)
+    # прошивка этот же список уже не приняла — повторяем раз в 5 минут, а не каждый тик
+    if [ -f "$_fail" ] && read -r _fh _ft < "$_fail" && [ "$_fh" = "$_hash" ] \
+       && [ $((_now - _ft)) -ge 0 ] && [ $((_now - _ft)) -lt 300 ]; then _sync=no; fi
+  fi
+  if [ "$_sync" = yes ]; then
+    if dom_ndm_read && { [ -z "$_groups" ] || dom_ndm_add "$_wf" "$_miss"; }; then
+      _k=0
+      while _miss=$(dom_missing_sets "$_groups"); [ -n "$_miss" ] && [ "$_k" -lt 12 ]; do
+        _k=$((_k+1)); sleep 0.3 2>/dev/null || sleep 1
+      done
+      [ -z "$_groups" ] || { dom_ndm_read && dom_ndm_ok "$_wf"; } || _sync=failed
+    else _sync=failed; fi
+    if [ "$_sync" = failed ] || [ -n "$_miss" ]; then echo "$_hash $_now" > "$_fail"
+    else rm -f "$_fail"; fi
+  fi
+
+  # 2. номера направлений: действующие сохраняем, новым даём свободные
+  printf '%s\n' "$_rules" | awk 'NF == 3 && !s[$2 " " $3]++ { print $2, $3 }' > "$RUN/.dom.keys"
+  [ -f "$_map" ] || : > "$_map"
+  awk 'FILENAME == ARGV[1] { need[$0] = 1; ord[++n] = $0; next }
+       { k = $2 " " $3; if (need[k] && !(k in idx)) { idx[k] = $1; used[$1] = 1 } }
+       END { for (i = 1; i <= n; i++) { k = ord[i]
+               if (!(k in idx)) { for (j = 1; j <= 15 && used[j]; j++); if (j > 15) continue; idx[k] = j; used[j] = 1 }
+               print idx[k], k } }' "$RUN/.dom.keys" "$_map" > "$_map.new"
+
+  # 3. таблицы и ip rule — раньше меток: метка без правила ничего не меняет
+  : > "$RUN/.want$DOM_PRIO"; : > "$RUN/.dom.live"
+  while read -r _i _down _tgt; do
+    [ -n "$_tgt" ] || continue
+    _dv=$(dom_dev "$_tgt"); _t=$((DOM_TBASE + _i)); _mark=$(printf '0x%x0000000' "$_i")
+    dom_table "$_t" "$_dv" "$_down"
+    echo "from all fwmark $_mark/0xf0000000 lookup $_t" >> "$RUN/.want$DOM_PRIO"
+    # «обычным путём» при обрыве = без метки: с ней не сработала бы и политика Keenetic. Нулевая метка,
+    # а не пропуск правила: иначе адрес забрало бы правило ниже по списку
+    [ -n "$_dv" ] || [ "$_down" = block ] || _mark=0x0
+    echo "$_down $_tgt $_mark" >> "$RUN/.dom.live"
+  done < "$_map.new"
+  rule_add_missing "$DOM_PRIO" "$RUN/.want$DOM_PRIO"
+
+  # 4. метки. Метку ставит последнее совпавшее правило, поэтому порядок обратный: главнее верхнее в списке
+  printf '%s\n' "$_rules" | awk -v p="$DOM_SET$DOM_GROUP" -v live="$RUN/.dom.live" '
+    FILENAME == live { m[$1 " " $2] = $3; next }
+    (($2 " " $3) in m) { l[++n] = p $1 " " m[$2 " " $3] }
+    END { for (i = n; i > 0; i--) print l[i] }' "$RUN/.dom.live" - > "$DOM_FW.new"
+  mv "$DOM_FW.new" "$DOM_FW"; DOM_DEDUP=1
+  if [ -n "$_rules" ] && [ "$(head -n 1 "$DOM_DNS" 2>/dev/null)" != "# $_hash" ]; then
+    { echo "# $_hash"; dom_dns_list "$_wf"; } > "$DOM_DNS.new" 2>/dev/null && mv "$DOM_DNS.new" "$DOM_DNS"
+  fi
+  invnet_fw_assert_domains
+
+  # 5. уборка: лишние ip rule, таблицы ушедших направлений, группы прошивки
+  rule_remove_stale "$DOM_PRIO" "$RUN/.want$DOM_PRIO"
+  awk 'FILENAME == ARGV[1] { k[$1] = 1; next } !($1 in k) { print $1 }' "$_map.new" "$_map" | while read -r _i; do
+    ip route flush table $((DOM_TBASE + _i)) 2>/dev/null
+  done
+  mv "$_map.new" "$_map"
+  # отметка «прошивка в курсе» — только после успешной уборки, иначе лишние группы остались бы навсегда
+  if [ "$_sync" = yes ] && dom_ndm_prune "$_wf" && [ -z "$_miss" ]; then echo "$_hash" > "$_synced"
+  elif [ -z "$_rules" ] && [ ! -f "$_synced" ]; then echo none > "$_synced"; fi
+  _left=""
+  [ "$(cat "$_synced" 2>/dev/null)" = "$_hash" ] && _left=$(dom_drop_orphans "$_groups")
+  if [ -z "$_rules" ]; then
+    rm -f "$_map" "$DOM_FW" "$DOM_DNS"
+    # всё убрано — следующий тик сюда уже не зайдёт
+    [ -z "$_left" ] && [ "$(cat "$_synced" 2>/dev/null)" = "$_hash" ] && rm -f "$_synced"
+  fi
+  rm -f "$RUN/.dom.keys" "$RUN/.dom.live" "$RUN/.dom.have" "$_conf" "$_wf" "$RUN/.want$DOM_PRIO"
+}
+
+# Снять всё, что ставит функция, включая группы прошивки — при удалении пакета. Список пользователя цел.
+unapply_domains() {
+  apply_lock || return 1
+  rules_snapshot
+  DOM_FILE="$RUN/.dom.none"; rm -f "$RUN/.dom.fail"
+  [ -f "$RUN/.dom.synced" ] || echo none > "$RUN/.dom.synced"
+  apply_domains
+  rpf_restore_unused
+  rm -rf "$LOCK"
 }
 
 # ---- WAN-политика: устройства → физический WAN-канал, минуя VPN ----
@@ -645,15 +893,23 @@ reconcile() {
   apply
 }
 
-apply() {
-  # сериализуем параллельные apply: два invnet-up.sh при одновременном подъёме
-  # туннелей иначе гоняют общие правила (CIDR prio 40). mkdir — атомарный лок,
-  # busted через 30с на случай зависшего держателя.
+# Сериализуем параллельные apply: иначе два invnet-up.sh при одновременном подъёме туннелей гоняют
+# общие правила. Лок живого владельца не снимаем: обмен с прошивкой в apply_domains бывает дольше
+# полуминуты. Не дождались за 2 минуты — выходим, правила доведёт тик сторожа.
+apply_lock() {
   LOCK="$RUN/.apply.lock"; _n=0
   while ! mkdir "$LOCK" 2>/dev/null; do
-    _n=$((_n+1)); [ "$_n" -ge 30 ] && { rmdir "$LOCK" 2>/dev/null; break; }
+    _n=$((_n+1)); [ "$_n" -ge 120 ] && return 1   # счётчик раньше снятия лока: mkdir может не удаваться и без него (нет места)
+    _h=$(cat "$LOCK/pid" 2>/dev/null)
+    if [ -n "$_h" ]; then grep -qa invnetctl "/proc/$_h/cmdline" 2>/dev/null || { rm -rf "$LOCK"; continue; }
+    elif [ "$_n" -eq 30 ]; then rm -rf "$LOCK"; continue; fi
     sleep 1
   done
+  echo $$ > "$LOCK/pid"
+}
+
+apply() {
+  apply_lock || return 1
   rules_snapshot   # один снимок ip rule на весь вызов — полосы функций не пересекаются
   apply_localnets  # prio 25: подключённые частные сети мимо VPN — раньше всех полос
   for sf in "$RUN"/*.slot; do
@@ -662,10 +918,11 @@ apply() {
   done
   apply_routes
   apply_wan_policy
+  apply_domains    # prio 38: сервисы и домены — раньше маршрутов по IP и привязки устройств
   invnet_fw_assert_wanpol 2>/dev/null         # NAT/FORWARD для LAN→WAN-канал
   invnet_fw_assert_directroutes 2>/dev/null   # NAT/FORWARD для прямых маршрутов-исключений
   rpf_restore_unused                          # вернуть rp_filter неиспользуемым каналам
-  rmdir "$LOCK" 2>/dev/null
+  rm -rf "$LOCK"
 }
 
 stopall() {
@@ -824,6 +1081,7 @@ case "$1" in
   apply)     apply ;;
   stopall)   stopall ;;
   localnets-clear) unapply_localnets ;;
+  domains-clear) unapply_domains ;;
   status)    status_json ;;
   schedule-tick) schedule_tick ;;
   schedule-sync) schedule_sync "$2" ;;
