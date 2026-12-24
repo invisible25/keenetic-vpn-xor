@@ -2288,7 +2288,7 @@ function renderAllOverview(){
   renderHero(); renderTiles(); renderTopo(); fillCheckipSelect(); renderProfilesView();
   // вкладка «Устройства» могла открыться из hash раньше, чем загрузились профили/WAN
   const dsel=$('#dev-profile');
-  if(CUR_TAB==='devices'&&dsel&&!dsel.options.length&&STATE.profiles.length){
+  if(CUR_TAB==='devices'&&dsel&&!dsel.options.length&&PROFILES_LOADED){
     fillDevTargets(); loadDevs();
   }
 }
@@ -3184,7 +3184,7 @@ async function toggleSchedule(name,card){
 }
 
 /* ════════════════════════════ УСТРОЙСТВА ════════════════════════════ */
-let DEVS=[], DEV_MODE='devices', DEVS_LOADED=false;
+let DEVS=[], DEV_MODE='devices', DEVS_LOADED=false, DEVS_LOADING=false, DEVS_SEQ=0;
 function devTarget(){
   const v=$('#dev-profile').value;
   if(v.startsWith('wan:')){
@@ -3202,10 +3202,16 @@ function fillDevTargets(){
     '<optgroup label="Прямые WAN-каналы (мимо VPN)">'+
       STATE.wans.map(w=>wanOpt(w,'wan:'+w.iface,'↗ '+(w.label||w.iface),false)).join('')+
     '</optgroup>';
-  if([...sel.options].some(o=>o.value===cur)) sel.value=cur;
+  // Цель перехода (клик по карточке профиля) ставим ДО enhanceSelect: он рисует подпись по
+  // sel.value. Раньше значение менялось после, и на экране оставалось имя другого профиля.
+  const want=window.DEV_TARGET, has=v=>[...sel.options].some(o=>o.value===v&&!o.disabled);
+  window.DEV_TARGET=null;
+  if(want&&has(want)) sel.value=want;
+  else if(has(cur)) sel.value=cur;
   enhanceSelect(sel);
 }
 function renderDevs(){
+  if(DEVS_LOADING) return;            // поиск во время загрузки: список нарисует loadDevs
   const q=$('#dev-search').value.trim().toLowerCase();
   const list=DEVS.filter(d=>!q||[d.name,d.ip,d.mac,d.iface].join(' ').toLowerCase().includes(q));
   $('#dev-count').textContent=DEVS.length?DEVS.length+' '+plural(DEVS.length,['устройство','устройства','устройств']):'';
@@ -3225,23 +3231,28 @@ function renderDevs(){
       (q?'уточните запрос':'hotspot Кинетика не вернул активных устройств')+'</span></div>';
 }
 async function loadDevs(){
-  const t=devTarget();
+  // Ответ по прежней цели может прийти позже нового: такой отбрасываем (seq), а «Сохранить»
+  // на время загрузки выключаем — иначе чужой набор устройств записался бы в этот профиль.
+  const t=devTarget(), seq=++DEVS_SEQ;
+  DEVS=[]; DEVS_LOADED=false; DEVS_LOADING=true; $('#dev-save').disabled=true;
   $('#dev-wan-note').classList.toggle('show',!!t.wan);
   $('#mode-seg').style.display=t.wan?'none':'';
   $('#dev-list').innerHTML='<div class="skel"></div><div class="skel"></div>';
   if(t.profile){
-    try{
-      DEV_MODE=(await API.text('mode',{profile:t.profile})).trim()==='all'?'all':'devices';
-    }catch(e){ DEV_MODE='devices'; }
+    let m='devices';
+    try{ if((await API.text('mode',{profile:t.profile})).trim()==='all') m='all'; }catch(e){}
+    if(seq!==DEVS_SEQ) return;
+    DEV_MODE=m;
     setModeButtons(DEV_MODE);
     setDevSectionOff(DEV_MODE==='all');
   } else setDevSectionOff(false);
   // Отказ CGI НЕ равен «устройств нет». Раньше обе ситуации давали пустой DEVS и нейтральную
   // плашку, кнопка «Сохранить выбор» оставалась активной — и один клик отправлял пустой набор,
   // стирая ВСЕ привязки профиля к устройствам (тост при этом зелёный, «0 устройств»).
-  try{ DEVS=await API.json('devices',t); DEVS_LOADED=Array.isArray(DEVS); }
-  catch(e){ DEVS=[]; DEVS_LOADED=false; }
-  if(!Array.isArray(DEVS)){ DEVS=[]; DEVS_LOADED=false; }
+  let list=null;
+  if(t.profile||t.wan) try{ list=await API.json('devices',t); }catch(e){}   // нет цели — нечего сохранять
+  if(seq!==DEVS_SEQ) return;
+  DEVS_LOADING=false; DEVS_LOADED=Array.isArray(list); DEVS=DEVS_LOADED?list:[];
   $('#dev-save').disabled=!DEVS_LOADED;
   renderDevs();
 }
@@ -3263,9 +3274,10 @@ async function setMode(m){
   const t=devTarget(); if(!t.profile) return;
   try{
     await API.save('mode',{profile:t.profile},m);
-    DEV_MODE=m;
-    setModeButtons(m);
-    setDevSectionOff(m==='all');
+    if(devTarget().profile===t.profile){      // пока сохраняли, могли выбрать другой профиль
+      DEV_MODE=m; setModeButtons(m); setDevSectionOff(m==='all');
+      if(DEVS_LOADING) loadDevs();            // идущая загрузка могла прочитать прежний режим
+    }
     toast(m==='all'?'Через VPN пойдёт весь LAN':'Через VPN — только выбранные устройства','ok');
     PROFILES_SIG=''; loadProfiles();
   }catch(e){ toast(/^Настройки/.test(e.message)?e.message:'Ошибка смены режима','error'); }
@@ -3289,7 +3301,7 @@ $('#dev-save').addEventListener('click',async()=>{
     toast(r.trim()||'Сохранено','ok');
     PROFILES_SIG=''; loadProfiles();
   }catch(e){ toast(/^Настройки/.test(e.message)?e.message:'Ошибка сохранения','error'); }
-  finally{ btn.disabled=false; }
+  finally{ btn.disabled=!DEVS_LOADED; }
 });
 ON_ENTER.devices=async()=>{
   // Профили обязательно ДО построения списка целей. Иначе при заходе прямо на #/devices
@@ -3298,12 +3310,14 @@ ON_ENTER.devices=async()=>{
   // думал, что привязывает устройства к VPN, а привязывал к каналу МИМО VPN.
   if(!STATE.profiles.length) await loadProfiles();
   if(!STATE.wans.length) await loadWans();
-  fillDevTargets();
-  if(window.DEV_TARGET){
-    const sel=$('#dev-profile');
-    if([...sel.options].some(o=>o.value===window.DEV_TARGET)) sel.value=window.DEV_TARGET;
-    window.DEV_TARGET=null;
+  // Профили так и не пришли: список из одних WAN не строим — первым выбрался бы канал МИМО VPN.
+  // Пустой список достроит renderAllOverview, когда профили загрузятся (DEV_TARGET сохранится).
+  if(!PROFILES_LOADED){
+    $('#dev-profile').innerHTML=''; enhanceSelect($('#dev-profile'));
+    DEVS_SEQ++; DEVS=[]; DEVS_LOADED=false; DEVS_LOADING=false;
+    $('#dev-save').disabled=true; renderDevs(); return;
   }
+  fillDevTargets();
   loadDevs();
 };
 
