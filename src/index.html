@@ -715,6 +715,7 @@ textarea.input{font-family:var(--f-mono);font-size:.8125rem;min-height:150px;res
 .drow:hover{border-color:var(--hairline-hi)}
 .drow input[type=checkbox]{width:17px;height:17px;accent-color:var(--accent);flex:none;cursor:pointer}
 .drow .dinfo{flex:1;min-width:0}
+.drow.away .dname{color:var(--muted)}
 .drow .dname{font-weight:700;font-size:var(--t-md);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .drow .dsub{font:500 .75rem var(--f-mono);color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .drow .ib{font:600 .75rem var(--f-text);padding:2px 8px;border-radius:6px;flex:none;
@@ -1554,7 +1555,8 @@ function fmtRate(v){ return fmtBytes(Math.round(+v||0))+'/с'; }
     {ip:'192.168.7.20',mac:'AA:BB:CC:11:22:33',name:'iPhone Андрея',iface:'Bridge0',selected:true },
     {ip:'192.168.7.31',mac:'AA:BB:CC:44:55:66',name:'MacBook',      iface:'Bridge0',selected:true },
     {ip:'192.168.7.44',mac:'AA:BB:CC:77:88:99',name:'TV Samsung',   iface:'Bridge0',selected:false},
-    {ip:'192.168.7.52',mac:'AA:BB:CC:AA:BB:CC',name:'PC-Home',      iface:'Bridge0',selected:true,policy_name:'wan:eth2'}
+    {ip:'192.168.7.52',mac:'AA:BB:CC:AA:BB:CC',name:'PC-Home',      iface:'Bridge0',selected:true,policy_name:'wan:eth2'},
+    {ip:'192.168.7.60',mac:'AA:BB:CC:DD:EE:FF',name:'Телефон',      iface:'Bridge0',selected:true,active:false}
   ];
   let ROUTES=[
     {cidr:'95.85.96.0/22',   comment:'Turkmentelecom-1',enabled:true},
@@ -1614,7 +1616,8 @@ function fmtRate(v){ return fmtBytes(Math.round(+v||0))+'/с'; }
         return J({ok:true,status:q.on==='1'?'starting':'stopping',profile:q.name}); }
       case 'activate-profile': return T('ok');
       case 'wans': return J(WANS);
-      case 'devices': return J(DEVICES.map(d=>({...d,selected:q.profile?d.selected:d.policy_name==='wan:'+q.wan})));
+      case 'devices': return J(DEVICES.map(d=>({...d,selected:q.profile?d.selected:d.policy_name==='wan:'+q.wan}))
+        .filter(d=>d.active!==false||d.selected));
       case 'save-devices': case 'save-wan-policy': return T('ok');
       case 'mode':
         if(opt&&opt.method==='POST') return T('ok');
@@ -1699,7 +1702,7 @@ function fmtRate(v){ return fmtBytes(Math.round(+v||0))+'/с'; }
                    ['104.16.124.96','443','udp'],['17.253.144.10','443','tcp'],['91.108.56.130','5222','tcp']];
         const via=['tun_invnet2','tun_invnet2','eth2','tun_invnet0','eth3','local'];
         const flows=[]; let k=0;
-        DEVICES.forEach((d,i)=>dst.forEach((x,j)=>{ if((i+j)%2) return; k++;
+        DEVICES.filter(d=>d.active!==false).forEach((d,i)=>dst.forEach((x,j)=>{ if((i+j)%2) return; k++;
           flows.push({p:x[2],st:x[2]==='tcp'?'ESTABLISHED':'',s:d.ip,d:x[0],dp:x[1],b:Math.floor(5e7/(k*1.7)),via:via[(i+j)%via.length],r:0}); }));
         flows.push({p:'udp',st:'',s:'95.85.96.12',d:'203.0.113.24',dp:'1194',b:4.1e8,via:'eth3',r:1});
         flows.sort((a,b)=>b.b-a.b);
@@ -3214,14 +3217,17 @@ function renderDevs(){
   if(DEVS_LOADING) return;            // поиск во время загрузки: список нарисует loadDevs
   const q=$('#dev-search').value.trim().toLowerCase();
   const list=DEVS.filter(d=>!q||[d.name,d.ip,d.mac,d.iface].join(' ').toLowerCase().includes(q));
-  $('#dev-count').textContent=DEVS.length?DEVS.length+' '+plural(DEVS.length,['устройство','устройства','устройств']):'';
+  const off=DEVS.filter(d=>d.active===false).length;   // привязаны, но не в сети: роутер отдаёт их, чтобы сохранение не стёрло привязку
+  $('#dev-count').textContent=DEVS.length?DEVS.length+' '+plural(DEVS.length,['устройство','устройства','устройств'])+
+    (off?' · не в сети '+off:''):'';
   $('#dev-list').innerHTML=list.length?list.map(d=>{
     const i=DEVS.indexOf(d);
-    return '<label class="drow"><input type="checkbox" data-i="'+i+'"'+(d.selected?' checked':'')+'>'+
+    const away=d.active===false;
+    return '<label class="drow'+(away?' away':'')+'"><input type="checkbox" data-i="'+i+'"'+(d.selected?' checked':'')+'>'+
       '<div class="dinfo"><div class="dname">'+esc(d.name||d.ip)+'</div>'+
       '<div class="dsub">'+esc(d.ip)+' · '+esc(d.mac||'—')+'</div></div>'+
-      (d.iface?'<span class="ib">'+esc(d.iface)+'</span>':'')+
-      '<a class="dconn" href="#/diag/conn?client='+encodeURIComponent(d.ip)+'" title="Соединения устройства '+esc(d.name||d.ip)+'">соединения →</a></label>';
+      (away?'<span class="ib">не в сети</span>':(d.iface?'<span class="ib">'+esc(d.iface)+'</span>':'')+
+      '<a class="dconn" href="#/diag/conn?client='+encodeURIComponent(d.ip)+'" title="Соединения устройства '+esc(d.name||d.ip)+'">соединения →</a>')+'</label>';
   }).join('')
   : !DEVS_LOADED
     ? '<div class="empty"><svg><use href="#ic-alert"/></svg><b>Список недоступен</b>'+

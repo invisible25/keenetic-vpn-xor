@@ -1,6 +1,7 @@
 #!/bin/sh
 # Список устройств LAN с именами Кинетика. ?profile=X — отметить выбранные
-# из meta этого профиля.
+# из meta этого профиля. Привязанные устройства отдаём всегда, даже если они не в сети
+# (active:false): сохранение перезаписывает список целиком, и пропавшее из него стёрлось бы.
 PATH=/opt/bin:/opt/sbin:/sbin:/bin:/usr/sbin:/usr/bin
 export PATH
 printf "Content-Type: application/json; charset=utf-8\r\n\r\n"
@@ -8,31 +9,41 @@ printf "Content-Type: application/json; charset=utf-8\r\n\r\n"
 PROFILE=$(echo "$QUERY_STRING" | sed -n 's/.*profile=\([^&]*\).*/\1/p' | tr -cd 'A-Za-z0-9._-')
 WAN=$(echo "$QUERY_STRING" | sed -n 's/.*[?&]\{0,1\}wan=\([^&]*\).*/\1/p' | tr -cd 'A-Za-z0-9._-')
 SELECTED=""
+# привязки не прочитались — отдать ошибку, а не «ничего не выбрано»: панель выключит сохранение
+bad_conf(){ echo '{"error":"не удалось прочитать привязки"}'; exit 0; }
 if [ -n "$WAN" ]; then
   # цель — физический WAN-канал: выбранные берём из invnet-wan-policy.conf
   WANPOL=/opt/etc/openvpn/invnet-wan-policy.conf
-  [ -f "$WANPOL" ] && SELECTED=$(jq -r --arg w "$WAN" '.[]? | select(.wan==$w) | .devices[]?' "$WANPOL" 2>/dev/null | tr '\n' ' ')
+  if [ -f "$WANPOL" ]; then
+    SELECTED=$(jq -r --arg w "$WAN" '.[]? | select(.wan==$w) | .devices[]?' "$WANPOL" 2>/dev/null) || bad_conf
+  fi
 else
   META=/opt/etc/openvpn/profile-meta/${PROFILE}.json
-  [ -f "$META" ] && SELECTED=$(jq -r '.devices[]?' "$META" 2>/dev/null | tr '\n' ' ')
+  if [ -f "$META" ]; then
+    SELECTED=$(jq -r '.devices[]?' "$META" 2>/dev/null) || bad_conf
+  fi
 fi
+SELECTED=$(echo "$SELECTED" | tr '\n' ' ')
 
 HOSTLIST=$(curl -s --max-time 2 http://127.0.0.1:79/rci/show/ip/hotspot 2>/dev/null)
 
 if echo "$HOSTLIST" | jq -e '.host' >/dev/null 2>&1; then
   echo "$HOSTLIST" | jq --arg sel " $SELECTED " '
-    [.host[]
-      | select(.active == true)
-      | select(.ip != null and .ip != "")
-      | . as $h
-      | {
-          ip: $h.ip,
-          mac: $h.mac,
-          name: (if ($h.name // "") != "" then $h.name else ($h.hostname // "") end),
-          iface: ((($h.interface // {}).description) // (($h.interface // {}).name) // ""),
-          selected: ($sel | contains(" " + $h.ip + " "))
-        }
-    ] | sort_by(.ip)'
+    def dev($ip; $h): {
+      ip: $ip,
+      mac: ($h.mac // ""),
+      name: (if ($h.name // "") != "" then $h.name else ($h.hostname // "") end),
+      iface: ((($h.interface // {}).description) // (($h.interface // {}).name) // ""),
+      active: ($h.active == true),
+      selected: ($sel | contains(" " + $ip + " "))
+    };
+    .host as $hosts
+    | [$hosts[] | select(.active == true) | select(.ip != null and .ip != "") | dev(.ip; .)] as $on
+    | ($on | map(.ip)) as $ips
+    | $on + [ $sel | split(" ") | unique | .[] | select(. != "") | . as $ip
+              | select(($ips | index($ip)) == null)
+              | dev($ip; ([$hosts[] | select(.ip == $ip)][0] // {})) ]
+    | sort_by(.ip)'
 else
   echo '['
   awk -v sel=" $SELECTED " '
@@ -43,8 +54,15 @@ else
       selected = (index(sel, " " ip " ") > 0) ? "true" : "false"
       # разделитель по числу НАПЕЧАТАННЫХ записей (n), а не по NR — иначе первая
       # арп-запись, отсеянная фильтрами выше, оставляет висячую "," в начале JSON
-      n++
-      printf "%s{\"ip\":\"%s\",\"mac\":\"%s\",\"name\":\"\",\"iface\":\"%s\",\"selected\":%s}", (n==1?"":","), ip, mac, iface, selected
+      n++; seen[ip]=1
+      printf "%s{\"ip\":\"%s\",\"mac\":\"%s\",\"name\":\"\",\"iface\":\"%s\",\"active\":true,\"selected\":%s}", (n==1?"":","), ip, mac, iface, selected
+    }
+    END {                                  # привязанные, которых нет в arp
+      c=split(sel, a, " ")
+      for (i=1; i<=c; i++) if (a[i] != "" && !(a[i] in seen)) {
+        n++; seen[a[i]]=1
+        printf "%s{\"ip\":\"%s\",\"mac\":\"\",\"name\":\"\",\"iface\":\"\",\"active\":false,\"selected\":true}", (n==1?"":","), a[i]
+      }
     }
   ' /proc/net/arp
   echo
